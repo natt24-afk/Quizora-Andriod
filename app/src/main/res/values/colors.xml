@@ -7,4 +7,21 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Quizora Palette -->
+    <color name="quizora_orange_primary">#FFFF9800</color>
+    <color name="quizora_orange_header">#FFFF9F1C</color>
+    <color name="quizora_orange_light">#FFFFA726</color>
+    <color name="quizora_orange_dark">#FFF57C00</color>
+    <color name="quizora_orange_soft">#FFFFE0B2</color>
+    <color name="quizora_orange_bg">#FFFFF8E1</color>
+    <color name="quizora_background">#FFFFFDF9</color>
+    <color name="quizora_card_white">#FFFFFFFF</color>
+    <color name="quizora_text_dark">#FF1E1E1E</color>
+    <color name="quizora_text_gray">#FF757575</color>
+    <color name="quizora_text_light_gray">#FF9E9E9E</color>
+    <color name="quizora_divider">#FFEEEEEE</color>
+    <color name="quizora_card_border">#FFF3E6D3</color>
+    <color name="quizora_avatar_bg">#FF2C2C2C</color>
+    <color name="quizora_nav_indicator">#33FFE0B2</color>
 </resources>

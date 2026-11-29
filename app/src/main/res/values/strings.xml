@@ -1,3 +1,16 @@
 <resources>
     <string name="app_name">Quizora</string>
+    <string name="greeting_hello">Hello, Student!</string>
+    <string name="greeting_subtitle">Keep learning, keep growing!</string>
+    <string name="stat_quizzes_label">Quizzes</string>
+    <string name="stat_avg_score_label">Avg Score</string>
+    <string name="stat_streak_label">Streak</string>
+    <string name="available_quizzes">Available Quizzes</string>
+    <string name="see_all">See All</string>
+    <string name="math_basics_title">Math Basics</string>
+    <string name="math_basics_subtitle">10 Questions • 10 min</string>
+    <string name="btn_start_quiz">Start Quiz</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_history">History</string>
+    <string name="nav_profile">Profile</string>
 </resources>

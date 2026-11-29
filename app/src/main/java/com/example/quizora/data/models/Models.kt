@@ -31,6 +31,7 @@ data class UserResponse(
     @SerializedName("username") val username: String,
     @SerializedName("email") val email: String,
     @SerializedName("full_name") val fullName: String,
+    @SerializedName("school_id") val schoolId: String?,
     @SerializedName("role") val role: String,
     @SerializedName("is_active") val isActive: Boolean
 )

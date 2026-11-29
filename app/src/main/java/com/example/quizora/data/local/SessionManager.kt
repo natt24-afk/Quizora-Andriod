@@ -15,6 +15,8 @@ class SessionManager(context: Context) {
         private const val KEY_USER_ROLE = "user_role"
         private const val KEY_FULL_NAME = "full_name"
         private const val KEY_USER_ID = "user_id"
+        private const val KEY_SCHOOL_ID = "school_id"
+        private const val KEY_EMAIL = "email"
     }
 
     fun saveAuthToken(token: String) {
@@ -25,17 +27,38 @@ class SessionManager(context: Context) {
         return prefs.getString(KEY_AUTH_TOKEN, null)
     }
 
-    fun saveUserSession(userId: Int, username: String, fullName: String, role: String, token: String) {
+    fun saveUserSession(
+        userId: Int,
+        username: String,
+        fullName: String,
+        role: String,
+        token: String,
+        schoolId: String? = null,
+        email: String? = null
+    ) {
         prefs.edit().apply {
             putInt(KEY_USER_ID, userId)
             putString(KEY_USERNAME, username)
             putString(KEY_FULL_NAME, fullName)
             putString(KEY_USER_ROLE, role)
             putString(KEY_AUTH_TOKEN, token)
+            putString(KEY_SCHOOL_ID, schoolId)
+            if (email != null) {
+                putString(KEY_EMAIL, email)
+            }
             apply()
         }
     }
 
+    fun getEmail(): String? {
+        return prefs.getString(KEY_EMAIL, null)
+    }
+
+
+
+    fun getSchoolId(): String? {
+        return prefs.getString(KEY_SCHOOL_ID, null)
+    }
     fun getUserRole(): String {
         return prefs.getString(KEY_USER_ROLE, "student") ?: "student"
     }

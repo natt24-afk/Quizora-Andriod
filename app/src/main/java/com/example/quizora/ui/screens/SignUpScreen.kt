@@ -391,7 +391,7 @@ fun SignUpScreen(
                     keyboardActions = KeyboardActions(
                         onDone = {
                             focusManager.clearFocus()
-                            authViewModel.signUp(fullName, email, username, password, selectedRole)
+                            authViewModel.signUp(fullName, email, username, password, selectedRole, idNumber)
                         }
                     ),
                     colors = TextFieldDefaults.colors(
@@ -428,7 +428,7 @@ fun SignUpScreen(
             Button(
                 onClick = {
                     focusManager.clearFocus()
-                    authViewModel.signUp(fullName, email, username, password, selectedRole)
+                    authViewModel.signUp(fullName, email, username, password, selectedRole, idNumber)
                 },
                 enabled = !uiState.isLoading,
                 modifier = Modifier

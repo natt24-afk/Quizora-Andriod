@@ -80,4 +80,11 @@ interface QuizoraApiService {
     suspend fun getAttemptResult(
         @Path("attempt_id") attemptId: Int
     ): Response<AttemptResultResponse>
+
+    @GET("attempts/user/{user_id}")
+    suspend fun getUserAttempts(
+        @Path("user_id") userId: Int,
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 50
+    ): Response<PaginatedResponse<AttemptResultResponse>>
 }
