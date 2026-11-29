@@ -44,13 +44,16 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 if (response.isSuccessful && response.body() != null) {
                     val tokenBody = response.body()!!
                     var fullName = tokenBody.username
+                    var schoolId: String? = null
 
                     try {
                         val profileResp = RetrofitClient.apiService.getProfile(
                             bearerToken = "Bearer ${tokenBody.accessToken}"
                         )
                         if (profileResp.isSuccessful && profileResp.body() != null) {
-                            fullName = profileResp.body()!!.fullName
+                            val profile = profileResp.body()!!
+                            fullName = profile.fullName
+                            schoolId = profile.schoolId
                         }
                     } catch (_: Exception) {}
 
@@ -59,7 +62,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                         username = tokenBody.username,
                         fullName = fullName,
                         role = tokenBody.role,
-                        token = tokenBody.accessToken
+                        token = tokenBody.accessToken,
+                        schoolId = schoolId
                     )
 
                     uiState = uiState.copy(
@@ -90,7 +94,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         email: String,
         username: String,
         password: String,
-        role: String
+        role: String,
+        schoolId: String? = null
     ) {
         if (fullName.isBlank() || email.isBlank() || username.isBlank() || password.isBlank()) {
             uiState = uiState.copy(errorMessage = "Please fill in all required fields.")
@@ -100,17 +105,19 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             uiState = uiState.copy(isLoading = true, errorMessage = null, successMessage = null)
             try {
-                val requestMap = mapOf(
+                val requestMap = mutableMapOf(
                     "full_name" to fullName.trim(),
                     "email" to email.trim(),
                     "username" to username.trim(),
                     "password" to password,
                     "role" to role.lowercase()
                 )
+                if (!schoolId.isNullOrBlank()) {
+                    requestMap["school_id"] = schoolId.trim()
+                }
 
                 val response = RetrofitClient.apiService.register(requestMap)
                 if (response.isSuccessful) {
-                    // Automatically log in the newly registered user
                     signIn(username.trim(), password)
                 } else {
                     val errorJson = response.errorBody()?.string()
