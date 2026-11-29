@@ -80,7 +80,7 @@ fun ProfileScreen(
                         .fillMaxSize()
                         .background(Color(0xFFFF9F1C))
                 ) {
-                    // Decorative Blobs + Symmetrical Curved Hill Wave
+                    // Decorative Blobs + Symmetrical Curved Wave Arch
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         // 1. Subtle decorative top-left organic blob
                         val leftBlobPath = Path().apply {
@@ -107,20 +107,24 @@ fun ProfileScreen(
                         }
                         drawPath(path = rightBlobPath, color = QuizoraOrangeDark.copy(alpha = 0.20f))
 
-                        // 3. Symmetrical Curved Wave: peaks smoothly in the center under the avatar
+                        // 3. Symmetrical Curved Wave Arch:
+                        // Left & right edges extend down (94%), center smoothly peaks at the avatar's midpoint (size.height - 58dp)
+                        val sideY = size.height * 0.94f
+                        val peakY = size.height - 58.dp.toPx()
+
                         val wavePath = Path().apply {
-                            moveTo(0f, size.height * 0.82f)
+                            moveTo(0f, sideY)
                             // Smooth upward slope to center peak
                             cubicTo(
-                                size.width * 0.18f, size.height * 0.82f,
-                                size.width * 0.32f, size.height * 0.58f,
-                                size.width * 0.50f, size.height * 0.58f
+                                size.width * 0.20f, sideY,
+                                size.width * 0.35f, peakY,
+                                size.width * 0.50f, peakY
                             )
                             // Smooth downward slope to right edge
                             cubicTo(
-                                size.width * 0.68f, size.height * 0.58f,
-                                size.width * 0.82f, size.height * 0.82f,
-                                size.width, size.height * 0.82f
+                                size.width * 0.65f, peakY,
+                                size.width * 0.80f, sideY,
+                                size.width, sideY
                             )
                             lineTo(size.width, size.height)
                             lineTo(0f, size.height)
@@ -149,7 +153,7 @@ fun ProfileScreen(
                     }
                 }
 
-                // Centered Circular Avatar with Crisp White Border
+                // Centered Circular Avatar (116.dp, sitting at bottom center of header)
                 Surface(
                     modifier = Modifier
                         .size(116.dp)
