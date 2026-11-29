@@ -124,5 +124,21 @@ data class AttemptResultResponse(
     @SerializedName("percentage") val percentage: Float,
     @SerializedName("is_passed") val isPassed: Boolean,
     @SerializedName("status") val status: String,
-    @SerializedName("answers") val answers: List<AnswerResultDetail>
+    @SerializedName("started_at") val startedAt: String? = null,
+    @SerializedName("completed_at") val completedAt: String? = null,
+    @SerializedName("answers") val answers: List<AnswerResultDetail> = emptyList()
+)
+
+data class AttemptSummaryResponse(
+    @SerializedName("id") val id: Int,
+    @SerializedName("quiz_id") val quizId: Int,
+    @SerializedName("user_id") val userId: Int,
+    @SerializedName("score") val score: Float,
+    @SerializedName("max_possible_score") val maxPossibleScore: Float,
+    @SerializedName("percentage") val percentage: Float,
+    @SerializedName("is_passed") val isPassed: Boolean,
+    @SerializedName("status") val status: String,
+    @SerializedName("started_at") val startedAt: String? = null,
+    @SerializedName("completed_at") val completedAt: String? = null,
+    @SerializedName("quiz_title") val quizTitle: String? = null
 )

@@ -15,6 +15,8 @@ import com.example.quizora.ui.screens.SignInScreen
 import com.example.quizora.ui.screens.SignUpScreen
 import com.example.quizora.ui.screens.HomeScreen
 import com.example.quizora.ui.screens.ProfileScreen
+import com.example.quizora.ui.screens.BrowseQuizzesScreen
+import com.example.quizora.ui.screens.HistoryScreen
 
 @Composable
 fun AppNavGraph(
@@ -41,10 +43,10 @@ fun AppNavGraph(
             HomeScreen(navController = navController)
         }
         composable(Screen.BrowseQuizzes.route) {
-            PlaceholderScreen(title = "Browse Quizzes (Screen 7)")
+            BrowseQuizzesScreen(navController = navController)
         }
         composable(Screen.History.route) {
-            PlaceholderScreen(title = "Quiz History (Screen 11)")
+            HistoryScreen(navController = navController)
         }
         composable(Screen.Profile.route) {
             ProfileScreen(navController = navController)

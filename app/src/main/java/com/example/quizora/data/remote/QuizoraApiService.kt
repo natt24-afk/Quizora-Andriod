@@ -86,5 +86,5 @@ interface QuizoraApiService {
         @Path("user_id") userId: Int,
         @Query("page") page: Int = 1,
         @Query("size") size: Int = 50
-    ): Response<PaginatedResponse<AttemptResultResponse>>
+    ): Response<PaginatedResponse<AttemptSummaryResponse>>
 }
