@@ -9,25 +9,31 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.example.quizora.ui.screens.SplashScreen
+import com.example.quizora.ui.screens.WelcomeScreen
+import com.example.quizora.ui.screens.SignInScreen
+import com.example.quizora.ui.screens.SignUpScreen
 
 @Composable
 fun AppNavGraph(
     navController: NavHostController,
-    startDestination: String = Screen.Welcome.route
+    startDestination: String = Screen.Splash.route
 ) {
     NavHost(
         navController = navController,
         startDestination = startDestination
     ) {
-        // We will replace these placeholder Boxes with our real Composable screens in Phase 3!
+        composable(Screen.Splash.route) {
+            SplashScreen(navController = navController)
+        }
         composable(Screen.Welcome.route) {
-            PlaceholderScreen(title = "Welcome Screen (Screen 2)")
+            WelcomeScreen(navController = navController)
         }
         composable(Screen.SignIn.route) {
-            PlaceholderScreen(title = "Sign In Screen (Screen 3)")
+            SignInScreen(navController = navController)
         }
         composable(Screen.SignUp.route) {
-            PlaceholderScreen(title = "Sign Up Screen (Screen 4)")
+            SignUpScreen(navController = navController)
         }
         composable(Screen.Home.route) {
             PlaceholderScreen(title = "Home Dashboard (Screen 6)")
