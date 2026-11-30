@@ -66,8 +66,6 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         }
         if (localItems.isNotEmpty() && uiState.historyItems.isEmpty()) {
             uiState = uiState.copy(historyItems = localItems, isLoading = false)
-        } else if (localItems.isEmpty()) {
-            uiState = uiState.copy(historyItems = emptyList())
         }
 
         // 2. Fetch server history for this specific student
@@ -98,10 +96,12 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             }
 
             withContext(Dispatchers.Main) {
-                uiState = uiState.copy(
-                    historyItems = combined,
-                    isLoading = false
-                )
+                if (uiState.historyItems != combined || uiState.isLoading) {
+                    uiState = uiState.copy(
+                        historyItems = combined,
+                        isLoading = false
+                    )
+                }
             }
         }
     }

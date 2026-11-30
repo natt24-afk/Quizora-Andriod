@@ -2,6 +2,7 @@ package com.example.quizora.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,11 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.example.quizora.R
 import com.example.quizora.ui.navigation.QuizoraBottomNavBar
 import com.example.quizora.ui.navigation.Screen
 import com.example.quizora.ui.theme.QuizoraCardWhite
@@ -35,6 +39,17 @@ import com.example.quizora.ui.theme.QuizoraOrangeDark
 import com.example.quizora.ui.theme.QuizoraTextDark
 import com.example.quizora.ui.theme.QuizoraTextGray
 import com.example.quizora.ui.viewmodel.ProfileViewModel
+
+// -------------------------------------------------------------
+// Cached Paths Holder to prevent frame allocations on scroll
+// -------------------------------------------------------------
+private class ProfileHeaderPaths {
+    var cachedWidth: Float = -1f
+    var cachedHeight: Float = -1f
+    val leftBlob = Path()
+    val rightBlob = Path()
+    val wave = Path()
+}
 
 @Composable
 fun ProfileScreen(
@@ -80,76 +95,82 @@ fun ProfileScreen(
                         .fillMaxSize()
                         .background(Color(0xFFFF9F1C))
                 ) {
-                    // Decorative Blobs + Symmetrical Curved Wave Arch
+                    val headerPaths = remember { ProfileHeaderPaths() }
+
+                    // Decorative Blobs + Symmetrical Curved Wave Arch (Cached to prevent scroll allocations)
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        // 1. Subtle decorative top-left organic blob
-                        val leftBlobPath = Path().apply {
-                            moveTo(0f, 0f)
-                            cubicTo(
-                                size.width * 0.35f, size.height * 0.05f,
-                                size.width * 0.35f, size.height * 0.35f,
-                                0f, size.height * 0.45f
-                            )
-                            close()
-                        }
-                        drawPath(path = leftBlobPath, color = QuizoraOrangeDark.copy(alpha = 0.20f))
+                        if (headerPaths.cachedWidth != size.width || headerPaths.cachedHeight != size.height) {
+                            headerPaths.cachedWidth = size.width
+                            headerPaths.cachedHeight = size.height
 
-                        // 2. Subtle decorative top-right organic blob near the gear icon
-                        val rightBlobPath = Path().apply {
-                            moveTo(size.width * 0.70f, 0f)
-                            cubicTo(
-                                size.width * 0.65f, size.height * 0.20f,
-                                size.width * 0.88f, size.height * 0.35f,
-                                size.width, size.height * 0.25f
-                            )
-                            lineTo(size.width, 0f)
-                            close()
-                        }
-                        drawPath(path = rightBlobPath, color = QuizoraOrangeDark.copy(alpha = 0.20f))
+                            // 1. Subtle decorative top-left organic blob
+                            headerPaths.leftBlob.reset()
+                            headerPaths.leftBlob.apply {
+                                moveTo(0f, 0f)
+                                cubicTo(
+                                    size.width * 0.35f, size.height * 0.05f,
+                                    size.width * 0.35f, size.height * 0.35f,
+                                    0f, size.height * 0.45f
+                                )
+                                close()
+                            }
 
-                        // 3. Symmetrical Curved Wave Arch:
-                        // Left & right edges extend down (94%), center smoothly peaks at the avatar's midpoint (size.height - 58dp)
-                        val sideY = size.height * 0.94f
-                        val peakY = size.height - 58.dp.toPx()
+                            // 2. Subtle decorative top-right organic blob near the logo
+                            headerPaths.rightBlob.reset()
+                            headerPaths.rightBlob.apply {
+                                moveTo(size.width * 0.70f, 0f)
+                                cubicTo(
+                                    size.width * 0.65f, size.height * 0.20f,
+                                    size.width * 0.88f, size.height * 0.35f,
+                                    size.width, size.height * 0.25f
+                                )
+                                lineTo(size.width, 0f)
+                                close()
+                            }
 
-                        val wavePath = Path().apply {
-                            moveTo(0f, sideY)
-                            // Smooth upward slope to center peak
-                            cubicTo(
-                                size.width * 0.20f, sideY,
-                                size.width * 0.35f, peakY,
-                                size.width * 0.50f, peakY
-                            )
-                            // Smooth downward slope to right edge
-                            cubicTo(
-                                size.width * 0.65f, peakY,
-                                size.width * 0.80f, sideY,
-                                size.width, sideY
-                            )
-                            lineTo(size.width, size.height)
-                            lineTo(0f, size.height)
-                            close()
+                            // 3. Symmetrical Curved Wave Arch
+                            val sideY = size.height * 0.94f
+                            val peakY = size.height - 58.dp.toPx()
+
+                            headerPaths.wave.reset()
+                            headerPaths.wave.apply {
+                                moveTo(0f, sideY)
+                                cubicTo(
+                                    size.width * 0.20f, sideY,
+                                    size.width * 0.35f, peakY,
+                                    size.width * 0.50f, peakY
+                                )
+                                cubicTo(
+                                    size.width * 0.65f, peakY,
+                                    size.width * 0.80f, sideY,
+                                    size.width, sideY
+                                )
+                                lineTo(size.width, size.height)
+                                lineTo(0f, size.height)
+                                close()
+                            }
                         }
-                        drawPath(path = wavePath, color = Color(0xFFFFFDF9))
+
+                        drawPath(path = headerPaths.leftBlob, color = QuizoraOrangeDark.copy(alpha = 0.20f))
+                        drawPath(path = headerPaths.rightBlob, color = QuizoraOrangeDark.copy(alpha = 0.20f))
+                        drawPath(path = headerPaths.wave, color = Color(0xFFFFFDF9))
                     }
 
-                    // Top Action Bar: Settings Cog on Top Right
+                    // Top Action Bar: Quizora with Name Logo on Top Right
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = { /* Settings */ }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = "Settings",
-                                tint = QuizoraTextDark,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.quizora_with_name_logo),
+                            contentDescription = "Quizora Logo",
+                            modifier = Modifier.height(34.dp),
+                            contentScale = ContentScale.Fit
+                        )
                     }
                 }
 
