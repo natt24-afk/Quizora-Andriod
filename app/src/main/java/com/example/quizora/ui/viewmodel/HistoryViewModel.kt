@@ -9,8 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.quizora.data.local.SessionManager
 import com.example.quizora.data.models.AttemptSummaryResponse
 import com.example.quizora.data.remote.RetrofitClient
+import com.example.quizora.data.repository.QuizAttemptSession
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -29,7 +29,7 @@ data class HistoryItemUiModel(
 
 data class HistoryUiState(
     val historyItems: List<HistoryItemUiModel> = emptyList(),
-    val isLoading: Boolean = true,
+    val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -46,39 +46,60 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
     fun loadHistory() {
         val userId = sessionManager.getUserId()
-        uiState = uiState.copy(isLoading = true, errorMessage = null)
 
+        // If not logged in, show empty history
+        if (userId == -1) {
+            uiState = uiState.copy(historyItems = emptyList(), isLoading = false)
+            return
+        }
+
+        // 1. Immediately display any local session completed attempts for THIS user (0ms UI latency)
+        val localItems = QuizAttemptSession.getRecentCompletedAttempts(userId).map { record ->
+            HistoryItemUiModel(
+                attemptId = record.attemptId,
+                quizId = record.quizId,
+                quizTitle = record.quizTitle,
+                scoreText = record.formattedScore,
+                dateText = record.formattedDate,
+                isPassed = record.isPassed
+            )
+        }
+        if (localItems.isNotEmpty() && uiState.historyItems.isEmpty()) {
+            uiState = uiState.copy(historyItems = localItems, isLoading = false)
+        } else if (localItems.isEmpty()) {
+            uiState = uiState.copy(historyItems = emptyList())
+        }
+
+        // 2. Fetch server history for this specific student
         viewModelScope.launch(Dispatchers.IO) {
-            val startTime = System.currentTimeMillis()
-            var mappedItems: List<HistoryItemUiModel> = emptyList()
-
+            var serverItems: List<AttemptSummaryResponse> = emptyList()
             try {
-                if (userId != -1) {
-                    // Maximum 1-second timeout on network so it never hangs or lags
-                    val response = withTimeoutOrNull(1000L) {
-                        RetrofitClient.apiService.getUserAttempts(userId = userId, page = 1, size = 50)
-                    }
-                    if (response?.isSuccessful == true && response.body() != null) {
-                        val serverItems = response.body()!!.items
-                        if (serverItems.isNotEmpty()) {
-                            mappedItems = serverItems.map { it.toUiModel() }
-                        }
+                val response = withTimeoutOrNull(3000L) {
+                    RetrofitClient.apiService.getUserAttempts(userId = userId, page = 1, size = 50)
+                }
+                if (response?.isSuccessful == true && response.body() != null) {
+                    serverItems = response.body()!!.items.filter {
+                        it.status.equals("completed", ignoreCase = true)
                     }
                 }
             } catch (_: Exception) {
-                mappedItems = emptyList()
+                // Network error fallback
             }
 
-            // Exactly 1 second smooth loading delay as requested
-            val elapsedTime = System.currentTimeMillis() - startTime
-            val remainingDelay = (1000L - elapsedTime).coerceAtLeast(0L)
-            if (remainingDelay > 0) {
-                delay(remainingDelay)
+            val mappedServerItems = serverItems.map { it.toUiModel() }
+
+            // Combine session completed attempts with server items, strictly for this user
+            val combined = mutableListOf<HistoryItemUiModel>()
+            combined.addAll(localItems)
+            for (sItem in mappedServerItems) {
+                if (combined.none { it.attemptId == sItem.attemptId }) {
+                    combined.add(sItem)
+                }
             }
 
             withContext(Dispatchers.Main) {
                 uiState = uiState.copy(
-                    historyItems = mappedItems,
+                    historyItems = combined,
                     isLoading = false
                 )
             }

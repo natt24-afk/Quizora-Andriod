@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quizora.data.local.SessionManager
 import com.example.quizora.data.remote.RetrofitClient
+import com.example.quizora.data.repository.QuizAttemptSession
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -65,6 +66,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                         token = tokenBody.accessToken,
                         schoolId = schoolId
                     )
+
+                    // Ensure newly logged in user starts with a completely fresh in-memory session
+                    QuizAttemptSession.clearAll()
 
                     uiState = uiState.copy(
                         isLoading = false,

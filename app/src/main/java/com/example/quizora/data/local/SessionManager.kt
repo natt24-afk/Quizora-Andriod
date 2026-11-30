@@ -2,6 +2,10 @@ package com.example.quizora.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.quizora.data.repository.QuizAttemptSession
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class SessionManager(context: Context) {
 
@@ -17,6 +21,9 @@ class SessionManager(context: Context) {
         private const val KEY_USER_ID = "user_id"
         private const val KEY_SCHOOL_ID = "school_id"
         private const val KEY_EMAIL = "email"
+
+        private const val PREFIX_STREAK_COUNT = "streak_count_"
+        private const val PREFIX_LAST_QUIZ_DATE = "last_quiz_date_"
     }
 
     fun saveAuthToken(token: String) {
@@ -36,6 +43,12 @@ class SessionManager(context: Context) {
         schoolId: String? = null,
         email: String? = null
     ) {
+        val previousUserId = getUserId()
+        if (previousUserId != -1 && previousUserId != userId) {
+            // User changed! Wipe any in-memory cached attempts from the prior user
+            QuizAttemptSession.clearAll()
+        }
+
         prefs.edit().apply {
             putInt(KEY_USER_ID, userId)
             putString(KEY_USERNAME, username)
@@ -54,11 +67,10 @@ class SessionManager(context: Context) {
         return prefs.getString(KEY_EMAIL, null)
     }
 
-
-
     fun getSchoolId(): String? {
         return prefs.getString(KEY_SCHOOL_ID, null)
     }
+
     fun getUserRole(): String {
         return prefs.getString(KEY_USER_ROLE, "student") ?: "student"
     }
@@ -75,11 +87,79 @@ class SessionManager(context: Context) {
         return prefs.getInt(KEY_USER_ID, -1)
     }
 
+    /**
+     * Records a quiz completion today for the specified user and updates their daily fire streak.
+     * Streaks are strictly isolated per student userId.
+     */
+    fun recordQuizCompletionToday(userId: Int = getUserId()): Int {
+        if (userId == -1) return 0
+
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val todayStr = sdf.format(Date())
+        val streakKey = "$PREFIX_STREAK_COUNT$userId"
+        val dateKey = "$PREFIX_LAST_QUIZ_DATE$userId"
+
+        val lastDateStr = prefs.getString(dateKey, null)
+        var currentStreak = prefs.getInt(streakKey, 0)
+
+        if (lastDateStr == null) {
+            currentStreak = 1
+        } else if (lastDateStr == todayStr) {
+            if (currentStreak <= 0) currentStreak = 1
+        } else {
+            val lastDate = try { sdf.parse(lastDateStr) } catch (_: Exception) { null }
+            val today = try { sdf.parse(todayStr) } catch (_: Exception) { null }
+
+            val diffDays = if (lastDate != null && today != null) {
+                ((today.time - lastDate.time) / (1000 * 60 * 60 * 24)).toInt()
+            } else 999
+
+            if (diffDays == 1) {
+                currentStreak += 1
+            } else if (diffDays > 1) {
+                currentStreak = 1
+            }
+        }
+
+        prefs.edit()
+            .putString(dateKey, todayStr)
+            .putInt(streakKey, currentStreak)
+            .apply()
+
+        return currentStreak
+    }
+
+    /**
+     * Retrieves current active streak strictly for the given user.
+     * For a new user with no attempts, returns 0.
+     */
+    fun getStreakCount(userId: Int = getUserId()): Int {
+        if (userId == -1) return 0
+
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val todayStr = sdf.format(Date())
+        val streakKey = "$PREFIX_STREAK_COUNT$userId"
+        val dateKey = "$PREFIX_LAST_QUIZ_DATE$userId"
+
+        val lastDateStr = prefs.getString(dateKey, null) ?: return 0
+        val currentStreak = prefs.getInt(streakKey, 0)
+
+        val lastDate = try { sdf.parse(lastDateStr) } catch (_: Exception) { null }
+        val today = try { sdf.parse(todayStr) } catch (_: Exception) { null }
+
+        val diffDays = if (lastDate != null && today != null) {
+            ((today.time - lastDate.time) / (1000 * 60 * 60 * 24)).toInt()
+        } else 999
+
+        return if (diffDays <= 1) currentStreak else 0
+    }
+
     fun isLoggedIn(): Boolean {
         return !fetchAuthToken().isNullOrEmpty()
     }
 
     fun clearSession() {
         prefs.edit().clear().apply()
+        QuizAttemptSession.clearAll()
     }
 }

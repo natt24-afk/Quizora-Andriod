@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -40,6 +41,11 @@ fun HistoryScreen(
     historyViewModel: HistoryViewModel = viewModel()
 ) {
     val state = historyViewModel.uiState
+
+    // Always fetch latest attempts when entering History Screen
+    LaunchedEffect(Unit) {
+        historyViewModel.loadHistory()
+    }
 
     Scaffold(
         bottomBar = {
