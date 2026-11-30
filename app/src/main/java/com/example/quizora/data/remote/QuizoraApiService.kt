@@ -61,8 +61,75 @@ interface QuizoraApiService {
         @Body quiz: QuizCreateRequest
     ): Response<QuizResponse>
 
+    @PUT("quizzes/{quiz_id}")
+    suspend fun updateQuiz(
+        @Header("Authorization") bearerToken: String,
+        @Path("quiz_id") quizId: Int,
+        @Body quiz: QuizUpdateRequest
+    ): Response<QuizResponse>
+
+    @DELETE("quizzes/{quiz_id}")
+    suspend fun deleteQuiz(
+        @Header("Authorization") bearerToken: String,
+        @Path("quiz_id") quizId: Int
+    ): Response<Unit>
+
     // ==========================================
-    // 4. QUIZ PARTICIPATION & GRADING
+    // 4. QUESTIONS CRUD (Teacher Portal)
+    // ==========================================
+
+    @GET("questions/quiz/{quiz_id}")
+    suspend fun getQuizQuestions(
+        @Path("quiz_id") quizId: Int
+    ): Response<List<QuestionDetailResponse>>
+
+    @POST("questions/")
+    suspend fun createQuestion(
+        @Header("Authorization") bearerToken: String,
+        @Body request: QuestionCreateRequest
+    ): Response<QuestionDetailResponse>
+
+    @PUT("questions/{question_id}")
+    suspend fun updateQuestion(
+        @Header("Authorization") bearerToken: String,
+        @Path("question_id") questionId: Int,
+        @Body request: QuestionUpdateRequest
+    ): Response<QuestionDetailResponse>
+
+    @DELETE("questions/{question_id}")
+    suspend fun deleteQuestion(
+        @Header("Authorization") bearerToken: String,
+        @Path("question_id") questionId: Int
+    ): Response<Unit>
+
+    // ==========================================
+    // 5. USER & STUDENT MANAGEMENT
+    // ==========================================
+
+    @GET("users/")
+    suspend fun getUsers(
+        @Query("page") page: Int = 1,
+        @Query("size") size: Int = 50,
+        @Query("role") role: String? = null,
+        @Query("search") search: String? = null
+    ): Response<PaginatedResponse<UserResponse>>
+
+    @GET("users/{user_id}")
+    suspend fun getUserById(
+        @Path("user_id") userId: Int
+    ): Response<UserResponse>
+
+    // ==========================================
+    // 6. TEACHER DASHBOARD ANALYTICS
+    // ==========================================
+
+    @GET("teacher/dashboard")
+    suspend fun getTeacherDashboard(
+        @Header("Authorization") bearerToken: String
+    ): Response<TeacherDashboardStatsResponse>
+
+    // ==========================================
+    // 7. QUIZ PARTICIPATION & GRADING
     // ==========================================
 
     @POST("attempts/start")

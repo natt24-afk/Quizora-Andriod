@@ -144,3 +144,78 @@ data class AttemptSummaryResponse(
     @SerializedName("completed_at") val completedAt: String? = null,
     @SerializedName("quiz_title") val quizTitle: String? = null
 )
+
+// ==========================================
+// 8. TEACHER PORTAL & CRUD MODELS
+// ==========================================
+
+data class QuizUpdateRequest(
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("category_id") val categoryId: Int? = null,
+    @SerializedName("time_limit_minutes") val timeLimitMinutes: Int? = null,
+    @SerializedName("passing_score") val passingScore: Float? = null,
+    @SerializedName("is_published") val isPublished: Boolean? = null
+)
+
+data class ChoiceCreateRequest(
+    @SerializedName("choice_text") val choiceText: String,
+    @SerializedName("is_correct") val isCorrect: Boolean
+)
+
+data class ChoiceResponse(
+    @SerializedName("id") val id: Int,
+    @SerializedName("question_id") val questionId: Int,
+    @SerializedName("choice_text") val choiceText: String,
+    @SerializedName("is_correct") val isCorrect: Boolean
+)
+
+data class QuestionCreateRequest(
+    @SerializedName("quiz_id") val quizId: Int,
+    @SerializedName("question_text") val questionText: String,
+    @SerializedName("question_type") val questionType: String = "multiple_choice",
+    @SerializedName("points") val points: Float = 1.0f,
+    @SerializedName("order_num") val orderNum: Int = 1,
+    @SerializedName("choices") val choices: List<ChoiceCreateRequest>
+)
+
+data class QuestionUpdateRequest(
+    @SerializedName("question_text") val questionText: String? = null,
+    @SerializedName("question_type") val questionType: String? = null,
+    @SerializedName("points") val points: Float? = null,
+    @SerializedName("order_num") val orderNum: Int? = null,
+    @SerializedName("choices") val choices: List<ChoiceCreateRequest>? = null
+)
+
+data class QuestionDetailResponse(
+    @SerializedName("id") val id: Int,
+    @SerializedName("quiz_id") val quizId: Int,
+    @SerializedName("question_text") val questionText: String,
+    @SerializedName("question_type") val questionType: String,
+    @SerializedName("points") val points: Float,
+    @SerializedName("order_num") val orderNum: Int,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("choices") val choices: List<ChoiceResponse> = emptyList()
+)
+
+data class RecentActivityItem(
+    @SerializedName("attempt_id") val attemptId: Int,
+    @SerializedName("student_id") val studentId: Int,
+    @SerializedName("student_name") val studentName: String,
+    @SerializedName("student_email") val studentEmail: String,
+    @SerializedName("quiz_id") val quizId: Int,
+    @SerializedName("quiz_title") val quizTitle: String,
+    @SerializedName("score") val score: Float,
+    @SerializedName("max_score") val maxScore: Float,
+    @SerializedName("percentage") val percentage: Float,
+    @SerializedName("is_passed") val isPassed: Boolean,
+    @SerializedName("completed_at") val completedAt: String? = null,
+    @SerializedName("time_ago") val timeAgo: String = ""
+)
+
+data class TeacherDashboardStatsResponse(
+    @SerializedName("total_quizzes") val totalQuizzes: Int,
+    @SerializedName("total_students") val totalStudents: Int,
+    @SerializedName("passing_rate_percentage") val passingRatePercentage: Float,
+    @SerializedName("recent_activity") val recentActivity: List<RecentActivityItem> = emptyList()
+)
