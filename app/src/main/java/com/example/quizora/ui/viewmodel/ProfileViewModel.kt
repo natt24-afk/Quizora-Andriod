@@ -81,6 +81,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     fun logout() {
         sessionManager.clearSession()
+        com.example.quizora.data.repository.QuizAttemptSession.clearAll()
         uiState = uiState.copy(isLoggedOut = true)
     }
 }

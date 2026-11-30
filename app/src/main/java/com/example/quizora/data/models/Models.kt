@@ -112,7 +112,9 @@ data class AnswerResultDetail(
     @SerializedName("correct_choice_id") val correctChoiceId: Int?,
     @SerializedName("is_correct") val isCorrect: Boolean,
     @SerializedName("points_awarded") val pointsAwarded: Float,
-    @SerializedName("max_points") val maxPoints: Float
+    @SerializedName("max_points") val maxPoints: Float,
+    @SerializedName("chosen_choice_text") val chosenChoiceText: String? = null,
+    @SerializedName("correct_choice_text") val correctChoiceText: String? = null
 )
 
 data class AttemptResultResponse(

@@ -50,6 +50,11 @@ fun HomeScreen(
 ) {
     val state = dashboardViewModel.uiState
 
+    // Refresh dashboard stats on every return to HomeScreen (e.g. after completing a quiz)
+    LaunchedEffect(Unit) {
+        dashboardViewModel.loadDashboardData()
+    }
+
     // Flame pulse scale animation for streak >= 1
     val flameScale = remember { Animatable(1f) }
     LaunchedEffect(state.streakCount) {
@@ -294,12 +299,13 @@ fun HomeScreen(
             }
 
             // -------------------------------------------------------------
-            // 3. AVAILABLE QUIZ CARDS (Live from MariaDB)
+            // 3. AVAILABLE QUIZ CARDS (Live from MariaDB with Subject Icons)
             // -------------------------------------------------------------
             if (state.availableQuizzes.isEmpty()) {
                 item {
                     QuizCard(
                         title = "Math Basics",
+                        iconRes = R.drawable.math_icon,
                         questionsCount = 10,
                         timeLimit = 10,
                         onStartQuiz = {
@@ -309,10 +315,22 @@ fun HomeScreen(
                 }
             } else {
                 items(state.availableQuizzes) { quiz ->
+                    val (icon, count, time) = when {
+                        quiz.title.contains("Science", ignoreCase = true) || quiz.categoryId == 10 -> {
+                            Triple(R.drawable.science_icon, 15, 15)
+                        }
+                        quiz.title.contains("General", ignoreCase = true) || quiz.categoryId == 11 -> {
+                            Triple(R.drawable.general_knowledge_icon, 20, 15)
+                        }
+                        else -> {
+                            Triple(R.drawable.math_icon, 10, 10)
+                        }
+                    }
                     QuizCard(
                         title = quiz.title,
-                        questionsCount = 10,
-                        timeLimit = quiz.timeLimitMinutes,
+                        iconRes = icon,
+                        questionsCount = count,
+                        timeLimit = time,
                         onStartQuiz = {
                             navController.navigate(Screen.QuizAttempt.createRoute(quiz.id))
                         }
@@ -356,6 +374,7 @@ private fun StatItem(iconRes: Int, value: String, label: String) {
 @Composable
 private fun QuizCard(
     title: String,
+    iconRes: Int,
     questionsCount: Int,
     timeLimit: Int,
     onStartQuiz: () -> Unit
@@ -375,10 +394,10 @@ private fun QuizCard(
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Calculator / Math Icon from res/drawable/math_icon.png
+            // Dynamic Subject Icon (Math, Science, or General Knowledge)
             Image(
-                painter = painterResource(id = R.drawable.math_icon),
-                contentDescription = "Quiz Icon",
+                painter = painterResource(id = iconRes),
+                contentDescription = title,
                 modifier = Modifier.size(64.dp)
             )
 
