@@ -8,9 +8,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quizora.data.local.SessionManager
 import com.example.quizora.data.remote.RetrofitClient
+import com.example.quizora.data.remote.parseApiError
 import com.example.quizora.data.repository.QuizAttemptSession
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 data class AuthUiState(
     val isLoading: Boolean = false,
@@ -75,13 +75,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                         loggedInRole = tokenBody.role
                     )
                 } else {
-                    val errorJson = response.errorBody()?.string()
-                    val detail = try {
-                        JSONObject(errorJson ?: "").optString("detail", "")
-                    } catch (_: Exception) { "" }
                     uiState = uiState.copy(
                         isLoading = false,
-                        errorMessage = detail.ifBlank { "Invalid username or password." }
+                        errorMessage = parseApiError(response.errorBody(), "Invalid username or password.")
                     )
                 }
             } catch (e: Exception) {
@@ -124,13 +120,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 if (response.isSuccessful) {
                     signIn(username.trim(), password)
                 } else {
-                    val errorJson = response.errorBody()?.string()
-                    val detail = try {
-                        JSONObject(errorJson ?: "").optString("detail", "")
-                    } catch (_: Exception) { "" }
                     uiState = uiState.copy(
                         isLoading = false,
-                        errorMessage = detail.ifBlank { "Registration failed (Code ${response.code()})." }
+                        errorMessage = parseApiError(response.errorBody(), "Registration failed (Code ${response.code()}).")
                     )
                 }
             } catch (e: Exception) {

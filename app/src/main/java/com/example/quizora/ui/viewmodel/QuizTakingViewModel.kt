@@ -2,6 +2,7 @@ package com.example.quizora.ui.viewmodel
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -14,6 +15,7 @@ import com.example.quizora.data.models.ChoiceStudentView
 import com.example.quizora.data.models.QuestionStudentView
 import com.example.quizora.data.models.QuizSubmissionRequest
 import com.example.quizora.data.remote.RetrofitClient
+import com.example.quizora.data.repository.PublishedQuizCache
 import com.example.quizora.data.repository.QuizAttemptSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,8 +29,9 @@ data class QuizTakingUiState(
     val questions: List<QuestionStudentView> = emptyList(),
     val currentIndex: Int = 0,
     val selectedAnswers: Map<Int, Int> = emptyMap(), // questionId -> chosenChoiceId
-    val remainingSeconds: Int = 600,
     val isSubmitting: Boolean = false,
+    val isTimedOut: Boolean = false,
+    val autoSubmittedAttemptId: Int? = null,
     val errorMessage: String? = null
 ) {
     val currentQuestion: QuestionStudentView?
@@ -37,20 +40,20 @@ data class QuizTakingUiState(
     val isLastQuestion: Boolean
         get() = questions.isNotEmpty() && currentIndex == questions.size - 1
 
+    val answeredCount: Int
+        get() = selectedAnswers.size
+
     val questionCounterText: String
         get() = if (questions.isEmpty()) "1 / 1" else "${currentIndex + 1} / ${questions.size}"
-
-    val timerFormattedText: String
-        get() {
-            val minutes = (remainingSeconds / 60).coerceAtLeast(0)
-            val seconds = (remainingSeconds % 60).coerceAtLeast(0)
-            return String.format("%02d:%02d", minutes, seconds)
-        }
 }
 
 class QuizTakingViewModel(application: Application) : AndroidViewModel(application) {
 
     var uiState by mutableStateOf(QuizTakingUiState())
+        private set
+
+    // Isolated timer state so 1-second countdown ticks only recompose the timer label, not the entire screen
+    var remainingSeconds by mutableIntStateOf(600)
         private set
 
     private var timerJob: Job? = null
@@ -77,14 +80,17 @@ class QuizTakingViewModel(application: Application) : AndroidViewModel(applicati
         }
 
         val totalSeconds = totalMinutes * 60
+        remainingSeconds = totalSeconds
 
         uiState = uiState.copy(
             attemptId = attemptId,
             quizTitle = quizTitle,
             questions = loadedQuestions,
             currentIndex = 0,
-            remainingSeconds = totalSeconds,
-            selectedAnswers = emptyMap()
+            selectedAnswers = emptyMap(),
+            isSubmitting = false,
+            isTimedOut = false,
+            autoSubmittedAttemptId = null
         )
 
         startTimer()
@@ -92,38 +98,47 @@ class QuizTakingViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun startTimer() {
         timerJob?.cancel()
-        timerJob = viewModelScope.launch(Dispatchers.IO) {
-            while (uiState.remainingSeconds > 0) {
+        timerJob = viewModelScope.launch {
+            while (remainingSeconds > 0 && !uiState.isSubmitting && !uiState.isTimedOut) {
                 delay(1000L)
-                withContext(Dispatchers.Main) {
-                    val updated = uiState.remainingSeconds - 1
-                    uiState = uiState.copy(remainingSeconds = updated)
-                    if (updated <= 0) {
-                        submitQuiz(onSubmitted = {})
+                val updated = (remainingSeconds - 1).coerceAtLeast(0)
+                remainingSeconds = updated
+                if (updated <= 0) {
+                    // Time limit reached: show message & auto-record answered questions (e.g. 7/10)
+                    uiState = uiState.copy(isTimedOut = true)
+                    submitQuiz(isAutoTimeout = true) { submittedId ->
+                        uiState = uiState.copy(autoSubmittedAttemptId = submittedId)
                     }
+                    break
                 }
             }
         }
     }
 
     fun selectChoice(questionId: Int, choiceId: Int) {
+        if (uiState.isTimedOut || uiState.isSubmitting) return
         val updatedMap = uiState.selectedAnswers.toMutableMap()
         updatedMap[questionId] = choiceId
         uiState = uiState.copy(selectedAnswers = updatedMap)
     }
 
     fun onNextOrSubmit(onSubmitted: (attemptId: Int) -> Unit) {
+        if (uiState.isTimedOut || uiState.isSubmitting) return
         if (!uiState.isLastQuestion) {
             uiState = uiState.copy(currentIndex = uiState.currentIndex + 1)
         } else {
-            submitQuiz(onSubmitted)
+            submitQuiz(isAutoTimeout = false, onSubmitted = onSubmitted)
         }
     }
 
-    fun submitQuiz(onSubmitted: (attemptId: Int) -> Unit) {
+    fun submitQuiz(
+        isAutoTimeout: Boolean = false,
+        onSubmitted: (attemptId: Int) -> Unit
+    ) {
         if (uiState.isSubmitting) return
         timerJob?.cancel()
-        uiState = uiState.copy(isSubmitting = true)
+        QuizAttemptSession.lastAttemptTimedOut = isAutoTimeout
+        uiState = uiState.copy(isSubmitting = true, isTimedOut = isAutoTimeout)
 
         // 1. Evaluate answers locally immediately so question details and scores are 100% accurate
         val localDetails = uiState.questions.map { q ->
@@ -177,6 +192,8 @@ class QuizTakingViewModel(application: Application) : AndroidViewModel(applicati
             percentage = percentage,
             isPassed = percentage >= 75f
         )
+        PublishedQuizCache.recordCompletedAttempt(currentUserId, QuizAttemptSession.currentQuizId, uiState.attemptId)
+        sessionManager.recordCompletedQuizAttempt(currentUserId, QuizAttemptSession.currentQuizId, uiState.attemptId)
 
         // 2. Increment / maintain the daily fire streak for this specific student
         sessionManager.recordQuizCompletionToday(currentUserId)
@@ -207,6 +224,8 @@ class QuizTakingViewModel(application: Application) : AndroidViewModel(applicati
                         percentage = serverResult.percentage,
                         isPassed = serverResult.isPassed
                     )
+                    PublishedQuizCache.recordCompletedAttempt(serverResult.userId, serverResult.quizId, serverResult.id)
+                    sessionManager.recordCompletedQuizAttempt(serverResult.userId, serverResult.quizId, serverResult.id)
 
                     if (serverResult.answers.isNotEmpty()) {
                         // Merge choice text into server answer details

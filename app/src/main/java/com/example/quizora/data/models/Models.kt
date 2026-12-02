@@ -33,7 +33,8 @@ data class UserResponse(
     @SerializedName("full_name") val fullName: String,
     @SerializedName("school_id") val schoolId: String?,
     @SerializedName("role") val role: String,
-    @SerializedName("is_active") val isActive: Boolean
+    @SerializedName("is_active") val isActive: Boolean,
+    @SerializedName("created_at") val createdAt: String? = null
 )
 
 // 4. Category Model (Matches CategoryResponse)
@@ -52,7 +53,8 @@ data class QuizResponse(
     @SerializedName("creator_id") val creatorId: Int,
     @SerializedName("time_limit_minutes") val timeLimitMinutes: Int,
     @SerializedName("passing_score") val passingScore: Float,
-    @SerializedName("is_published") val isPublished: Boolean
+    @SerializedName("is_published") val isPublished: Boolean,
+    @SerializedName("created_at") val createdAt: String? = null
 )
 
 data class QuizCreateRequest(
@@ -218,4 +220,12 @@ data class TeacherDashboardStatsResponse(
     @SerializedName("total_students") val totalStudents: Int,
     @SerializedName("passing_rate_percentage") val passingRatePercentage: Float,
     @SerializedName("recent_activity") val recentActivity: List<RecentActivityItem> = emptyList()
+)
+
+data class UserUpdateRequest(
+    @SerializedName("full_name") val fullName: String? = null,
+    @SerializedName("school_id") val schoolId: String? = null,
+    @SerializedName("email") val email: String? = null,
+    @SerializedName("password") val password: String? = null,
+    @SerializedName("is_active") val isActive: Boolean? = null
 )

@@ -16,11 +16,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.example.quizora.data.local.SessionManager
 import com.example.quizora.ui.navigation.Screen
+import com.example.quizora.ui.theme.QuizoraOrangePrimary
 import com.example.quizora.ui.theme.QuizoraTextDark
 import com.example.quizora.ui.viewmodel.ResultViewModel
 
@@ -40,6 +44,8 @@ fun ResultScreen(
     resultViewModel: ResultViewModel = viewModel()
 ) {
     val state = resultViewModel.uiState
+    val context = LocalContext.current
+    val isTeacher = remember { SessionManager(context).isTeacherOrAdmin() }
 
     LaunchedEffect(attemptId) {
         resultViewModel.initialize(attemptId)
@@ -78,14 +84,22 @@ fun ResultScreen(
         // =============================================================
         // 2. MAIN RESULT CARD & SCORECARD
         // =============================================================
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(horizontal = 28.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+        if (state.isLoading) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = QuizoraOrangePrimary)
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 28.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
             // Trophy + Optional Celebratory Confetti
             Box(
                 modifier = Modifier.size(190.dp),
@@ -112,6 +126,23 @@ fun ResultScreen(
                 fontFamily = FontFamily.SansSerif,
                 color = QuizoraTextDark
             )
+
+            if (state.isTimedOutSubmission) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFFF3E0),
+                    border = BorderStroke(1.dp, Color(0xFFFF9F1C).copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = "Time limit reached • Score recorded automatically",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE65100),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -181,8 +212,12 @@ fun ResultScreen(
             // =============================================================
             Button(
                 onClick = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
+                    if (isTeacher) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Home.route) { inclusive = true }
+                        }
                     }
                 },
                 shape = CircleShape,
@@ -194,13 +229,14 @@ fun ResultScreen(
                     .height(54.dp)
             ) {
                 Text(
-                    text = "Back to Home",
+                    text = if (isTeacher) "Back to Results" else "Back to Home",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.SansSerif,
                     color = Color.White
                 )
             }
+        }
         }
     }
 

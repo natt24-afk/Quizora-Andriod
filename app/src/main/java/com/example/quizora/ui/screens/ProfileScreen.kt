@@ -1,55 +1,40 @@
 package com.example.quizora.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.example.quizora.R
+import com.example.quizora.ui.components.ChangePasswordDialog
+import com.example.quizora.ui.components.EditProfileDialog
+import com.example.quizora.ui.components.HelpSupportDialog
+import com.example.quizora.ui.components.LogoutConfirmationDialog
+import com.example.quizora.ui.components.ProfileActionMenuItem
+import com.example.quizora.ui.components.ProfileCurvedHeader
+import com.example.quizora.ui.components.QuizoraSettingsDialog
 import com.example.quizora.ui.navigation.QuizoraBottomNavBar
 import com.example.quizora.ui.navigation.Screen
 import com.example.quizora.ui.theme.QuizoraCardWhite
-import com.example.quizora.ui.theme.QuizoraOrangeDark
 import com.example.quizora.ui.theme.QuizoraTextDark
 import com.example.quizora.ui.theme.QuizoraTextGray
 import com.example.quizora.ui.viewmodel.ProfileViewModel
-
-// -------------------------------------------------------------
-// Cached Paths Holder to prevent frame allocations on scroll
-// -------------------------------------------------------------
-private class ProfileHeaderPaths {
-    var cachedWidth: Float = -1f
-    var cachedHeight: Float = -1f
-    val leftBlob = Path()
-    val rightBlob = Path()
-    val wave = Path()
-}
 
 @Composable
 fun ProfileScreen(
@@ -57,7 +42,22 @@ fun ProfileScreen(
     profileViewModel: ProfileViewModel = viewModel()
 ) {
     val state = profileViewModel.uiState
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showHelpDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        profileViewModel.loadUserProfile()
+    }
+
+    val initialLetter = state.fullName
+        .trim()
+        .firstOrNull { it.isLetter() }
+        ?.uppercaseChar()
+        ?.toString() ?: "S"
 
     // Redirect to Sign In when logged out
     LaunchedEffect(state.isLoggedOut) {
@@ -68,10 +68,19 @@ fun ProfileScreen(
         }
     }
 
+    LaunchedEffect(state.successMessage, state.errorMessage) {
+        val msg = state.successMessage ?: state.errorMessage
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            profileViewModel.clearMessages()
+        }
+    }
+
     Scaffold(
         bottomBar = {
             QuizoraBottomNavBar(navController = navController, currentRoute = Screen.Profile.route)
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = Color(0xFFFFFDF9)
     ) { paddingValues ->
         Column(
@@ -80,136 +89,18 @@ fun ProfileScreen(
                 .padding(bottom = paddingValues.calculateBottomPadding())
                 .verticalScroll(rememberScrollState())
         ) {
-            // =============================================================
-            // 1. TOP ORANGE HEADER + OVERLAPPING CIRCULAR AVATAR
-            // =============================================================
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(260.dp)
-            ) {
-                // Warm Orange Header Background with Organic Curves
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxSize()
-                        .background(Color(0xFFFF9F1C))
-                ) {
-                    val headerPaths = remember { ProfileHeaderPaths() }
-
-                    // Decorative Blobs + Symmetrical Curved Wave Arch (Cached to prevent scroll allocations)
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        if (headerPaths.cachedWidth != size.width || headerPaths.cachedHeight != size.height) {
-                            headerPaths.cachedWidth = size.width
-                            headerPaths.cachedHeight = size.height
-
-                            // 1. Subtle decorative top-left organic blob
-                            headerPaths.leftBlob.reset()
-                            headerPaths.leftBlob.apply {
-                                moveTo(0f, 0f)
-                                cubicTo(
-                                    size.width * 0.35f, size.height * 0.05f,
-                                    size.width * 0.35f, size.height * 0.35f,
-                                    0f, size.height * 0.45f
-                                )
-                                close()
-                            }
-
-                            // 2. Subtle decorative top-right organic blob near the logo
-                            headerPaths.rightBlob.reset()
-                            headerPaths.rightBlob.apply {
-                                moveTo(size.width * 0.70f, 0f)
-                                cubicTo(
-                                    size.width * 0.65f, size.height * 0.20f,
-                                    size.width * 0.88f, size.height * 0.35f,
-                                    size.width, size.height * 0.25f
-                                )
-                                lineTo(size.width, 0f)
-                                close()
-                            }
-
-                            // 3. Symmetrical Curved Wave Arch
-                            val sideY = size.height * 0.94f
-                            val peakY = size.height - 58.dp.toPx()
-
-                            headerPaths.wave.reset()
-                            headerPaths.wave.apply {
-                                moveTo(0f, sideY)
-                                cubicTo(
-                                    size.width * 0.20f, sideY,
-                                    size.width * 0.35f, peakY,
-                                    size.width * 0.50f, peakY
-                                )
-                                cubicTo(
-                                    size.width * 0.65f, peakY,
-                                    size.width * 0.80f, sideY,
-                                    size.width, sideY
-                                )
-                                lineTo(size.width, size.height)
-                                lineTo(0f, size.height)
-                                close()
-                            }
-                        }
-
-                        drawPath(path = headerPaths.leftBlob, color = QuizoraOrangeDark.copy(alpha = 0.20f))
-                        drawPath(path = headerPaths.rightBlob, color = QuizoraOrangeDark.copy(alpha = 0.20f))
-                        drawPath(path = headerPaths.wave, color = Color(0xFFFFFDF9))
-                    }
-
-                    // Top Action Bar: Quizora with Name Logo on Top Right
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.quizora_with_name_logo),
-                            contentDescription = "Quizora Logo",
-                            modifier = Modifier.height(34.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    }
-                }
-
-                // Centered Circular Avatar (116.dp, sitting at bottom center of header)
-                Surface(
-                    modifier = Modifier
-                        .size(116.dp)
-                        .align(Alignment.BottomCenter),
-                    shape = CircleShape,
-                    color = Color(0xFFD6DBE1),
-                    border = BorderStroke(4.dp, Color.White),
-                    shadowElevation = 5.dp
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = "Profile Avatar",
-                            tint = Color(0xFF1E1E1E),
-                            modifier = Modifier.size(72.dp)
-                        )
-                    }
-                }
-            }
+            // 1. Top Orange Header + Overlapping Initial Avatar
+            ProfileCurvedHeader(initialLetter = initialLetter)
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // =============================================================
-            // 2. USER DETAILS: FULL NAME, EMAIL, STUDENT ID PILL
-            // =============================================================
+            // 2. User Details: Full Name, Email, Student ID Pill
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Name
                 Text(
                     text = state.fullName.ifBlank { "Student" },
                     fontSize = 26.sp,
@@ -219,7 +110,6 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Email
                 Text(
                     text = state.email.ifBlank { "student@example.com" },
                     fontSize = 14.sp,
@@ -229,7 +119,6 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Student ID Pill Badge
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = Color(0xFFFFE0B2).copy(alpha = 0.65f)
@@ -246,9 +135,7 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // =============================================================
-            // 3. ACTION / MENU CARD
-            // =============================================================
+            // 3. Action / Menu Card
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -263,11 +150,9 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .padding(vertical = 8.dp)
                 ) {
-                    // Item 1: My Results
-                    ProfileMenuItem(
+                    ProfileActionMenuItem(
                         icon = Icons.Outlined.BarChart,
                         title = "My Results",
-                        titleColor = QuizoraTextDark,
                         onClick = { navController.navigate(Screen.History.route) }
                     )
 
@@ -277,12 +162,34 @@ fun ProfileScreen(
                         thickness = 1.dp
                     )
 
-                    // Item 2: Settings
-                    ProfileMenuItem(
+                    ProfileActionMenuItem(
+                        icon = Icons.Outlined.Edit,
+                        title = "Edit Profile",
+                        onClick = { showEditDialog = true }
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        color = Color(0xFFF5F5F5),
+                        thickness = 1.dp
+                    )
+
+                    ProfileActionMenuItem(
+                        icon = Icons.Outlined.Lock,
+                        title = "Change Password",
+                        onClick = { showPasswordDialog = true }
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        color = Color(0xFFF5F5F5),
+                        thickness = 1.dp
+                    )
+
+                    ProfileActionMenuItem(
                         icon = Icons.Outlined.Settings,
                         title = "Settings",
-                        titleColor = QuizoraTextDark,
-                        onClick = { /* Settings action */ }
+                        onClick = { showSettingsDialog = true }
                     )
 
                     HorizontalDivider(
@@ -291,12 +198,10 @@ fun ProfileScreen(
                         thickness = 1.dp
                     )
 
-                    // Item 3: Help & Support
-                    ProfileMenuItem(
-                        icon = Icons.Outlined.HelpOutline,
+                    ProfileActionMenuItem(
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
                         title = "Help & Support",
-                        titleColor = QuizoraTextDark,
-                        onClick = { /* Help & Support action */ }
+                        onClick = { showHelpDialog = true }
                     )
 
                     HorizontalDivider(
@@ -305,8 +210,7 @@ fun ProfileScreen(
                         thickness = 1.dp
                     )
 
-                    // Item 4: Logout
-                    ProfileMenuItem(
+                    ProfileActionMenuItem(
                         icon = Icons.AutoMirrored.Outlined.Logout,
                         title = "Logout",
                         titleColor = Color(0xFFD32F2F),
@@ -319,84 +223,58 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(28.dp))
         }
 
-        // Logout Confirmation Dialog
-        if (showLogoutDialog) {
-            AlertDialog(
-                onDismissRequest = { showLogoutDialog = false },
-                title = {
-                    Text(
-                        text = "Log Out",
-                        fontWeight = FontWeight.Bold,
-                        color = QuizoraTextDark
-                    )
-                },
-                text = {
-                    Text(
-                        text = "Are you sure you want to log out of your Quizora account?",
-                        color = QuizoraTextGray
-                    )
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            showLogoutDialog = false
-                            profileViewModel.logout()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(text = "Log Out", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showLogoutDialog = false }) {
-                        Text(text = "Cancel", color = QuizoraTextDark)
-                    }
-                },
-                containerColor = Color.White,
-                shape = RoundedCornerShape(20.dp)
+        if (showEditDialog) {
+            EditProfileDialog(
+                initialFullName = state.fullName,
+                initialEmail = state.email,
+                initialSchoolId = state.schoolId,
+                schoolIdLabel = "Student ID",
+                onDismiss = { showEditDialog = false },
+                onSave = { nameInput, emailInput, schoolIdInput ->
+                    showEditDialog = false
+                    profileViewModel.updateProfile(nameInput, emailInput, schoolIdInput)
+                }
             )
         }
-    }
-}
 
-@Composable
-private fun ProfileMenuItem(
-    icon: ImageVector,
-    title: String,
-    titleColor: Color,
-    iconTint: Color = QuizoraTextDark,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            tint = iconTint,
-            modifier = Modifier.size(24.dp)
-        )
+        if (showPasswordDialog) {
+            ChangePasswordDialog(
+                onDismiss = { showPasswordDialog = false },
+                onUpdate = { newPass ->
+                    showPasswordDialog = false
+                    profileViewModel.changePassword(newPass)
+                }
+            )
+        }
 
-        Spacer(modifier = Modifier.width(16.dp))
+        if (showSettingsDialog) {
+            QuizoraSettingsDialog(
+                role = state.role,
+                username = state.username,
+                portalLabel = "Student Portal",
+                onDismiss = { showSettingsDialog = false }
+            )
+        }
 
-        Text(
-            text = title,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = titleColor,
-            modifier = Modifier.weight(1f)
-        )
+        if (showHelpDialog) {
+            HelpSupportDialog(
+                tips = listOf(
+                    "Browse & take published quizzes from Home or the Quizzes tab.",
+                    "Each quiz can be completed once; tap Completed / Result anytime to review your answers.",
+                    "Use My Results to track past scores, percentages, and question breakdowns."
+                ),
+                onDismiss = { showHelpDialog = false }
+            )
+        }
 
-        Icon(
-            imageVector = Icons.Default.ChevronRight,
-            contentDescription = "Navigate",
-            tint = Color(0xFFBDBDBD),
-            modifier = Modifier.size(20.dp)
-        )
+        if (showLogoutDialog) {
+            LogoutConfirmationDialog(
+                onDismiss = { showLogoutDialog = false },
+                onConfirm = {
+                    showLogoutDialog = false
+                    profileViewModel.logout()
+                }
+            )
+        }
     }
 }

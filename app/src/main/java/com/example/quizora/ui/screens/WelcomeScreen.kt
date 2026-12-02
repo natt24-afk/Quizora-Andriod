@@ -132,8 +132,8 @@ fun WelcomeScreen(navController: NavController) {
                 painter = painterResource(id = R.drawable.quizora_playful_quiz_sparkle_logo),
                 contentDescription = "Quizora Logo",
                 modifier = Modifier
-                    .fillMaxWidth(0.85f)
-                    .height(290.dp),
+                    .fillMaxWidth(0.84f)
+                    .height(275.dp),
                 contentScale = ContentScale.Fit
             )
 
@@ -141,21 +141,23 @@ fun WelcomeScreen(navController: NavController) {
 
             Text(
                 text = "WELCOME!",
-                fontSize = 32.sp,
+                fontSize = 40.sp,
                 fontWeight = FontWeight.Black,
                 color = QuizoraTextDark,
-                letterSpacing = 1.sp
+                letterSpacing = 2.sp,
+                textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = "Challenge your mind,\ndiscover new things!",
-                fontSize = 17.sp,
-                color = QuizoraTextDark,
+                fontSize = 14.sp,
+                color = QuizoraTextDark.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.SemiBold
+                lineHeight = 20.sp,
+                letterSpacing = 0.3.sp,
+                fontWeight = FontWeight.Medium
             )
 
             Spacer(modifier = Modifier.weight(0.4f))

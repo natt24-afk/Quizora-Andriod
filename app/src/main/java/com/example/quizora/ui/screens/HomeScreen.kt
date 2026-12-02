@@ -16,12 +16,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,11 +38,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.quizora.R
+import com.example.quizora.ui.components.formatIsoDate
+import com.example.quizora.ui.components.subjectIconForQuiz
 import com.example.quizora.ui.navigation.QuizoraBottomNavBar
 import com.example.quizora.ui.navigation.Screen
 import com.example.quizora.ui.theme.*
@@ -49,6 +57,7 @@ fun HomeScreen(
     dashboardViewModel: DashboardViewModel = viewModel()
 ) {
     val state = dashboardViewModel.uiState
+    var showQuickMenu by remember { mutableStateOf(false) }
 
     // Refresh dashboard stats on every return to HomeScreen (e.g. after completing a quiz)
     LaunchedEffect(Unit) {
@@ -77,6 +86,13 @@ fun HomeScreen(
         .firstOrNull { it.isLetter() }
         ?.uppercaseChar()
         ?.toString() ?: "S"
+    val pendingQuizzes by remember {
+        derivedStateOf {
+            dashboardViewModel.uiState.availableQuizzes.filter {
+                it.id !in dashboardViewModel.uiState.completedAttemptIdsByQuiz
+            }
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -96,23 +112,31 @@ fun HomeScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     // Top Warm Orange Area extending edge-to-edge behind the status bar
+                    val blobPath = remember { Path() }
+                    var lastWidth = remember { -1f }
+                    var lastHeight = remember { -1f }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(265.dp)
                             .background(Color(0xFFFF9F1C))
                     ) {
-                        // Subtle curved background blobs
+                        // Subtle curved background blobs (Path reused across draw passes)
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                            val blobPath = Path().apply {
-                                moveTo(size.width * 0.70f, 0f)
-                                cubicTo(
-                                    size.width * 0.65f, size.height * 0.35f,
-                                    size.width * 0.85f, size.height * 0.55f,
-                                    size.width, size.height * 0.40f
-                                )
-                                lineTo(size.width, 0f)
-                                close()
+                            if (lastWidth != size.width || lastHeight != size.height) {
+                                lastWidth = size.width
+                                lastHeight = size.height
+                                blobPath.reset()
+                                blobPath.apply {
+                                    moveTo(size.width * 0.70f, 0f)
+                                    cubicTo(
+                                        size.width * 0.65f, size.height * 0.35f,
+                                        size.width * 0.85f, size.height * 0.55f,
+                                        size.width, size.height * 0.40f
+                                    )
+                                    lineTo(size.width, 0f)
+                                    close()
+                                }
                             }
                             drawPath(path = blobPath, color = QuizoraOrangeDark.copy(alpha = 0.22f))
                         }
@@ -129,34 +153,77 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconButton(onClick = { /* Menu */ }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Menu,
-                                        contentDescription = "Menu",
-                                        tint = QuizoraTextDark,
-                                        modifier = Modifier.size(28.dp)
-                                    )
+                                Box {
+                                    IconButton(onClick = { showQuickMenu = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Menu,
+                                            contentDescription = "Quick Menu",
+                                            tint = QuizoraTextDark,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showQuickMenu,
+                                        onDismissRequest = { showQuickMenu = false },
+                                        containerColor = QuizoraCardWhite
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Browse Quizzes") },
+                                            onClick = {
+                                                showQuickMenu = false
+                                                navController.navigate(Screen.BrowseQuizzes.route)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("My Quiz History") },
+                                            onClick = {
+                                                showQuickMenu = false
+                                                navController.navigate(Screen.History.route) {
+                                                    popUpTo(Screen.Home.route) { inclusive = false }
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("My Profile") },
+                                            onClick = {
+                                                showQuickMenu = false
+                                                navController.navigate(Screen.Profile.route) {
+                                                    popUpTo(Screen.Home.route) { inclusive = false }
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Refresh Stats") },
+                                            onClick = {
+                                                showQuickMenu = false
+                                                dashboardViewModel.loadDashboardData()
+                                            }
+                                        )
+                                    }
                                 }
 
-                                // Circular Profile Avatar with crisp white circular border
+                                // Circular Profile Avatar with crisp white circular border & student initial
                                 Surface(
                                     modifier = Modifier
-                                        .size(46.dp)
+                                        .size(44.dp)
+                                        .clip(CircleShape)
                                         .clickable { navController.navigate(Screen.Profile.route) },
                                     shape = CircleShape,
-                                    color = Color(0xFFD6DBE1),
-                                    border = BorderStroke(2.5.dp, Color.White),
+                                    color = Color(0xFFFFF3E0),
+                                    border = BorderStroke(2.dp, Color.White),
                                     shadowElevation = 3.dp
                                 ) {
                                     Box(
                                         modifier = Modifier.fillMaxSize(),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Person,
-                                            contentDescription = "Profile",
-                                            tint = QuizoraTextDark,
-                                            modifier = Modifier.size(28.dp)
+                                        Text(
+                                            text = initialLetter,
+                                            fontSize = 19.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = QuizoraOrangeDark
                                         )
                                     }
                                 }
@@ -232,10 +299,13 @@ fun HomeScreen(
                             // Stat 3: Streak Count with Animation & Grayed Out when 0
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 val isStreakActive = state.streakCount > 0
+                                val inactiveStreakFilter = remember {
+                                    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+                                }
                                 Image(
                                     painter = painterResource(id = R.drawable.streak_icon),
                                     contentDescription = "Streak Icon",
-                                    colorFilter = if (isStreakActive) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+                                    colorFilter = if (isStreakActive) null else inactiveStreakFilter,
                                     modifier = Modifier
                                         .size(34.dp)
                                         .scale(flameScale.value)
@@ -301,36 +371,84 @@ fun HomeScreen(
             // -------------------------------------------------------------
             // 3. AVAILABLE QUIZ CARDS (Live from MariaDB with Subject Icons)
             // -------------------------------------------------------------
-            if (state.availableQuizzes.isEmpty()) {
+            if (state.isLoading && (state.availableQuizzes.isEmpty() || !state.hasAttemptSync)) {
                 item {
-                    QuizCard(
-                        title = "Math Basics",
-                        iconRes = R.drawable.math_icon,
-                        questionsCount = 10,
-                        timeLimit = 10,
-                        onStartQuiz = {
-                            navController.navigate(Screen.QuizAttempt.createRoute(9))
-                        }
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = QuizoraOrangePrimary)
+                    }
                 }
-            } else {
-                items(state.availableQuizzes) { quiz ->
-                    val (icon, count, time) = when {
-                        quiz.title.contains("Science", ignoreCase = true) || quiz.categoryId == 10 -> {
-                            Triple(R.drawable.science_icon, 15, 15)
-                        }
-                        quiz.title.contains("General", ignoreCase = true) || quiz.categoryId == 11 -> {
-                            Triple(R.drawable.general_knowledge_icon, 20, 15)
-                        }
-                        else -> {
-                            Triple(R.drawable.math_icon, 10, 10)
+            } else if (pendingQuizzes.isEmpty()) {
+                val allCompleted = state.availableQuizzes.isNotEmpty()
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        color = QuizoraCardWhite,
+                        border = BorderStroke(1.dp, Color(0xFFF3E6D3))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (allCompleted) "All quizzes completed!" else "No quizzes published yet",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = QuizoraTextDark
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (allCompleted) {
+                                    "Completed quizzes are saved in History."
+                                } else {
+                                    "Check back soon for new quizzes from your teachers."
+                                },
+                                fontSize = 13.sp,
+                                color = QuizoraTextGray
+                            )
+                            if (allCompleted) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                TextButton(onClick = { navController.navigate(Screen.History.route) }) {
+                                    Text(
+                                        text = "View History",
+                                        color = QuizoraOrangePrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
+                }
+            } else {
+                items(
+                    items = pendingQuizzes,
+                    key = { it.id }
+                ) { quiz ->
+                    val catName = state.categoryNames[quiz.categoryId]
+                    val icon = subjectIconForQuiz(quiz.title, catName, quiz.categoryId)
+                    val fallbackCount = when {
+                        quiz.title.contains("Science", ignoreCase = true) || quiz.categoryId == 10 -> 15
+                        quiz.title.contains("General", ignoreCase = true) || quiz.categoryId == 11 -> 20
+                        else -> 10
+                    }
+                    val count = state.questionCounts[quiz.id] ?: fallbackCount
+                    val creatorName = state.creatorNames[quiz.creatorId]
+                    val createdDate = formatIsoDate(quiz.createdAt)
                     QuizCard(
                         title = quiz.title,
                         iconRes = icon,
                         questionsCount = count,
-                        timeLimit = time,
+                        timeLimit = quiz.timeLimitMinutes,
+                        creatorName = creatorName,
+                        createdDate = createdDate,
+                        isCompleted = false,
                         onStartQuiz = {
                             navController.navigate(Screen.QuizAttempt.createRoute(quiz.id))
                         }
@@ -377,6 +495,9 @@ private fun QuizCard(
     iconRes: Int,
     questionsCount: Int,
     timeLimit: Int,
+    creatorName: String?,
+    createdDate: String,
+    isCompleted: Boolean = false,
     onStartQuiz: () -> Unit
 ) {
     Surface(
@@ -408,16 +529,36 @@ private fun QuizCard(
                     text = title,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = QuizoraTextDark
+                    color = QuizoraTextDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "$questionsCount Questions • $timeLimit min",
                     fontSize = 13.sp,
                     color = QuizoraTextGray,
                     fontWeight = FontWeight.Medium
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = null,
+                        tint = QuizoraOrangeDark,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${creatorName ?: "Quizora Teacher"} • $createdDate",
+                        fontSize = 12.sp,
+                        color = QuizoraTextGray,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Button(
                     onClick = onStartQuiz,
@@ -426,16 +567,33 @@ private fun QuizCard(
                         .height(44.dp),
                     shape = RoundedCornerShape(22.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFF9800)
+                        containerColor = if (isCompleted) Color(0xFFE8F5E9) else Color(0xFFFF9800)
                     ),
+                    border = if (isCompleted) BorderStroke(1.dp, Color(0xFFC8E6C9)) else null,
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                 ) {
-                    Text(
-                        text = "Start Quiz",
-                        color = QuizoraCardWhite,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (isCompleted) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF2E7D32),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Completed • View Result",
+                            color = Color(0xFF2E7D32),
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Text(
+                            text = "Start Quiz",
+                            color = QuizoraCardWhite,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

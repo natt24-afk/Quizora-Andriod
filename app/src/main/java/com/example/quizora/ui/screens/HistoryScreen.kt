@@ -14,6 +14,9 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +45,9 @@ fun HistoryScreen(
     historyViewModel: HistoryViewModel = viewModel()
 ) {
     val state = historyViewModel.uiState
+    val isHistoryEmpty by remember {
+        derivedStateOf { historyViewModel.uiState.historyItems.isEmpty() }
+    }
 
     // Always fetch latest attempts when entering History Screen
     LaunchedEffect(Unit) {
@@ -133,7 +139,7 @@ fun HistoryScreen(
                                 CircularProgressIndicator(color = QuizoraOrangePrimary)
                             }
                         }
-                    } else if (state.historyItems.isEmpty()) {
+                    } else if (isHistoryEmpty) {
                         // Empty State when student has not taken any quizzes yet
                         item {
                             Box(

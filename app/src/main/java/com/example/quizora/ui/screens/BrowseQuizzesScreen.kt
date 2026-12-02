@@ -13,22 +13,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.quizora.R
 import com.example.quizora.data.models.QuizResponse
+import com.example.quizora.ui.components.formatIsoDate
+import com.example.quizora.ui.components.subjectIconForQuiz
 import com.example.quizora.ui.navigation.QuizoraBottomNavBar
 import com.example.quizora.ui.navigation.Screen
 import com.example.quizora.ui.theme.QuizoraCardWhite
+import com.example.quizora.ui.theme.QuizoraOrangeDark
 import com.example.quizora.ui.theme.QuizoraOrangePrimary
 import com.example.quizora.ui.theme.QuizoraTextDark
 import com.example.quizora.ui.theme.QuizoraTextGray
@@ -40,6 +49,20 @@ fun BrowseQuizzesScreen(
     browseViewModel: BrowseViewModel = viewModel()
 ) {
     val state = browseViewModel.uiState
+    val categoryNamesById = remember(state.categories) {
+        state.categories.associate { it.id to it.name }
+    }
+    val pendingQuizzes by remember {
+        derivedStateOf {
+            browseViewModel.uiState.quizzes.filter {
+                it.id !in browseViewModel.uiState.completedAttemptIdsByQuiz
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        browseViewModel.loadData()
+    }
 
     Scaffold(
         bottomBar = {
@@ -148,7 +171,7 @@ fun BrowseQuizzesScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(state.categories) { category ->
+                items(state.categories, key = { it.id }) { category ->
                     val isSelected = state.selectedCategoryId == category.id
                     CategoryChip(
                         name = category.name,
@@ -182,26 +205,45 @@ fun BrowseQuizzesScreen(
                             CircularProgressIndicator(color = QuizoraOrangePrimary)
                         }
                     }
-                } else if (state.quizzes.isEmpty()) {
+                } else if (pendingQuizzes.isEmpty()) {
+                    val allCompleted = state.quizzes.isNotEmpty()
                     item {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "No quizzes found.",
+                                text = if (allCompleted) {
+                                    "Completed quizzes are moved to History."
+                                } else {
+                                    "No quizzes found."
+                                },
                                 color = QuizoraTextGray,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             )
+                            if (allCompleted) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                TextButton(onClick = { navController.navigate(Screen.History.route) }) {
+                                    Text(
+                                        text = "View History",
+                                        color = QuizoraOrangePrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {
-                    items(state.quizzes) { quiz ->
+                    items(pendingQuizzes, key = { it.id }) { quiz ->
                         BrowseQuizCard(
                             quiz = quiz,
+                            categoryName = categoryNamesById[quiz.categoryId],
+                            questionCount = state.questionCounts[quiz.id],
+                            creatorName = state.creatorNames[quiz.creatorId],
+                            isCompleted = false,
                             onStartQuiz = {
                                 navController.navigate(Screen.QuizAttempt.createRoute(quiz.id))
                             }
@@ -246,20 +288,21 @@ private fun CategoryChip(
 @Composable
 private fun BrowseQuizCard(
     quiz: QuizResponse,
+    categoryName: String?,
+    questionCount: Int?,
+    creatorName: String?,
+    isCompleted: Boolean = false,
     onStartQuiz: () -> Unit
 ) {
-    // Dynamically choose icon and question count based on quiz title
-    val (iconRes, questionCount, timeLimit) = when {
-        quiz.title.contains("Science", ignoreCase = true) -> {
-            Triple(R.drawable.science_icon, 15, quiz.timeLimitMinutes.coerceAtLeast(15))
-        }
-        quiz.title.contains("General", ignoreCase = true) -> {
-            Triple(R.drawable.general_knowledge_icon, 20, quiz.timeLimitMinutes.coerceAtLeast(15))
-        }
-        else -> {
-            Triple(R.drawable.math_icon, 10, quiz.timeLimitMinutes.coerceAtLeast(10))
-        }
+    val iconRes = subjectIconForQuiz(quiz.title, categoryName, quiz.categoryId)
+    val fallbackCount = when {
+        quiz.title.contains("Science", ignoreCase = true) || quiz.categoryId == 10 -> 15
+        quiz.title.contains("General", ignoreCase = true) || quiz.categoryId == 11 -> 20
+        else -> 10
     }
+    val displayCount = questionCount ?: fallbackCount
+    val timeLimit = quiz.timeLimitMinutes
+    val createdDate = formatIsoDate(quiz.createdAt)
 
     Surface(
         modifier = Modifier
@@ -284,7 +327,7 @@ private fun BrowseQuizCard(
 
             Spacer(modifier = Modifier.width(14.dp))
 
-            // Quiz Details (Title & Question count • Time limit) - NO Star Rating
+            // Quiz Details (Title, Question count • Time limit, Teacher • Created Date)
             Column(
                 modifier = Modifier.weight(1f)
             ) {
@@ -292,36 +335,59 @@ private fun BrowseQuizCard(
                     text = quiz.title,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = QuizoraTextDark
+                    color = QuizoraTextDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
 
                 Text(
-                    text = "$questionCount Questions • $timeLimit min",
+                    text = "$displayCount Questions • $timeLimit min",
                     fontSize = 13.sp,
                     color = QuizoraTextGray,
                     fontWeight = FontWeight.Medium
                 )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = null,
+                        tint = QuizoraOrangeDark,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${creatorName ?: "Quizora Teacher"} • $createdDate",
+                        fontSize = 11.5.sp,
+                        color = QuizoraTextGray,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Orange "Start" Button
+            // Orange "Start" or Green "Result" Button
             Button(
                 onClick = onStartQuiz,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = QuizoraOrangePrimary
+                    containerColor = if (isCompleted) Color(0xFFE8F5E9) else QuizoraOrangePrimary
                 ),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
+                border = if (isCompleted) BorderStroke(1.dp, Color(0xFFC8E6C9)) else null,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                 modifier = Modifier.height(38.dp)
             ) {
                 Text(
-                    text = "Start",
-                    fontSize = 14.sp,
+                    text = if (isCompleted) "Result" else "Start",
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = if (isCompleted) Color(0xFF2E7D32) else Color.White
                 )
             }
         }
