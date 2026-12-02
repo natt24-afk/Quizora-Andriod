@@ -119,6 +119,15 @@ interface QuizoraApiService {
         @Path("user_id") userId: Int
     ): Response<UserResponse>
 
+    @PUT("users/{user_id}")
+    suspend fun updateUser(
+        @Path("user_id") userId: Int,
+        @Body request: UserUpdateRequest
+    ): Response<UserResponse>
+
+    @POST("auth/logout")
+    suspend fun logout(): Response<MessageResponse>
+
     // ==========================================
     // 6. TEACHER DASHBOARD ANALYTICS
     // ==========================================

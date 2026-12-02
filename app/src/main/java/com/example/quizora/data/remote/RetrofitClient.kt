@@ -12,11 +12,13 @@ object RetrofitClient {
      * In Android Emulators, 10.0.2.2 points directly to your PC's 127.0.0.1 (FastAPI).
      * Note: If you ever test on a physical phone via Wi-Fi, change 10.0.2.2 to your PC's Wi-Fi IP.
      */
-    private const val BASE_URL = "http://192.168.1.7:8000/api/v1/"
+    private const val BASE_URL = "http://127.0.0.1:8000/api/v1/"
+    val DISPLAY_SERVER_URL: String
+        get() = BASE_URL.substringBefore("/api/")
 
-    // 1. OkHttp Logging Interceptor (Logs all network requests/responses in Logcat)
+    // 1. OkHttp Logging Interceptor (BASIC avoids buffering/printing large JSON bodies on main/IO threads)
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+        level = HttpLoggingInterceptor.Level.BASIC
     }
 
     // 2. OkHttpClient with timeouts

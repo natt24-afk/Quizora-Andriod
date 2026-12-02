@@ -26,7 +26,33 @@ sealed class Screen(val route: String) {
 
     // Teacher / Admin Management Portal (CRUD)
     object TeacherDashboard : Screen("teacher_dashboard_screen")
-    object CreateEditQuiz : Screen("create_edit_quiz_screen?quizId={quizId}") {
-        fun createRoute(quizId: Int? = null) = if (quizId != null) "create_edit_quiz_screen?quizId=$quizId" else "create_edit_quiz_screen"
+    object TeacherManageQuizzes : Screen("teacher_manage_quizzes_screen")
+    object TeacherQuizDetails : Screen("teacher_quiz_details_screen/{quizId}") {
+        fun createRoute(quizId: Int) = "teacher_quiz_details_screen/$quizId"
     }
+    object CreateEditQuiz : Screen("create_edit_quiz_screen?quizId={quizId}") {
+        fun createRoute(quizId: Int? = null) =
+            if (quizId != null) "create_edit_quiz_screen?quizId=$quizId" else "create_edit_quiz_screen"
+    }
+    object TeacherManageQuestions : Screen("teacher_manage_questions_screen?quizId={quizId}") {
+        fun createRoute(quizId: Int? = null) =
+            if (quizId != null) "teacher_manage_questions_screen?quizId=$quizId" else "teacher_manage_questions_screen"
+    }
+    object TeacherAddEditQuestion : Screen("teacher_add_edit_question_screen/{quizId}?questionId={questionId}") {
+        fun createRoute(quizId: Int, questionId: Int? = null) =
+            if (questionId != null) {
+                "teacher_add_edit_question_screen/$quizId?questionId=$questionId"
+            } else {
+                "teacher_add_edit_question_screen/$quizId"
+            }
+    }
+    object TeacherStudents : Screen("teacher_students_screen")
+    object TeacherStudentDetails : Screen("teacher_student_details_screen/{studentId}") {
+        fun createRoute(studentId: Int) = "teacher_student_details_screen/$studentId"
+    }
+    object TeacherStudentResults : Screen("teacher_student_results_screen?studentId={studentId}") {
+        fun createRoute(studentId: Int? = null) =
+            if (studentId != null) "teacher_student_results_screen?studentId=$studentId" else "teacher_student_results_screen"
+    }
+    object TeacherProfile : Screen("teacher_profile_screen")
 }

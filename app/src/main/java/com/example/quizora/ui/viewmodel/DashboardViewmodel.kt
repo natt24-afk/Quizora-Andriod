@@ -6,11 +6,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.quizora.data.local.SessionManager
+import com.example.quizora.QuizoraApplication
 import com.example.quizora.data.models.QuizResponse
 import com.example.quizora.data.remote.RetrofitClient
+import com.example.quizora.data.repository.PublishedQuizCache
 import com.example.quizora.data.repository.QuizAttemptSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -57,19 +61,40 @@ data class DashboardUiState(
     val totalQuizzesTaken: Int = 0,
     val averageScorePercent: Int = 0,
     val streakCount: Int = 0,
-    val availableQuizzes: List<QuizResponse> = defaultQuizzes,
-    val isLoading: Boolean = false
+    val availableQuizzes: List<QuizResponse> = PublishedQuizCache.quizzes ?: emptyList(),
+    val categoryNames: Map<Int, String> = PublishedQuizCache.categoryNames,
+    val questionCounts: Map<Int, Int> = PublishedQuizCache.questionCounts,
+    val creatorNames: Map<Int, String> = PublishedQuizCache.creatorNames,
+    val completedAttemptIdsByQuiz: Map<Int, Int> = emptyMap(),
+    val hasAttemptSync: Boolean = false,
+    val isLoading: Boolean = PublishedQuizCache.quizzes == null
 )
 
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val sessionManager = SessionManager(application.applicationContext)
+    private val appContainer = (application as QuizoraApplication).appContainer
+    private val sessionManager = appContainer.sessionManager
+    private val repository = appContainer.quizoraRepository
 
-    var uiState by mutableStateOf(DashboardUiState())
+    var uiState by mutableStateOf(buildInitialState())
         private set
 
     init {
         loadDashboardData()
+    }
+
+    private fun buildInitialState(): DashboardUiState {
+        val userId = sessionManager.getUserId()
+        val persisted = sessionManager.getCompletedQuizAttempts(userId)
+        val resolvedCompleted = PublishedQuizCache.resolveCompletedAttempts(userId, persisted)
+        val attemptSynced = userId == -1 ||
+            PublishedQuizCache.hasCompletedCacheFor(userId) ||
+            resolvedCompleted.isNotEmpty()
+        return DashboardUiState(
+            completedAttemptIdsByQuiz = resolvedCompleted,
+            hasAttemptSync = attemptSynced,
+            isLoading = PublishedQuizCache.quizzes == null || !attemptSynced
+        )
     }
 
     fun loadDashboardData() {
@@ -83,6 +108,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 totalQuizzesTaken = 0,
                 averageScorePercent = 0,
                 streakCount = 0,
+                hasAttemptSync = true,
                 isLoading = false
             )
             return
@@ -91,6 +117,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         // 1. Immediately compute initial stats from THIS user's session cache and streak (0ms latency)
         val sessionRecords = QuizAttemptSession.getRecentCompletedAttempts(userId)
         val localStreak = sessionManager.getStreakCount(userId)
+        val localCompletedMap = sessionRecords.associate { it.quizId to it.attemptId }
+        val instantCompletedMap = PublishedQuizCache.resolveCompletedAttempts(
+            userId,
+            sessionManager.getCompletedQuizAttempts(userId)
+        )
 
         if (sessionRecords.isNotEmpty()) {
             val localTotal = sessionRecords.size
@@ -99,38 +130,81 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 studentName = name,
                 totalQuizzesTaken = localTotal,
                 averageScorePercent = localAvg,
-                streakCount = localStreak.coerceAtLeast(1)
+                streakCount = localStreak.coerceAtLeast(1),
+                completedAttemptIdsByQuiz = instantCompletedMap,
+                hasAttemptSync = uiState.hasAttemptSync || instantCompletedMap.isNotEmpty()
             )
         } else {
-            // New accounts with 0 attempts start at 0 quizzes, 0% avg, 0 streak
+            // Preserve persisted/cached completed quiz locks so completed quizzes never flash Start Quiz
             uiState = uiState.copy(
                 studentName = name,
-                totalQuizzesTaken = 0,
-                averageScorePercent = 0,
-                streakCount = localStreak
+                totalQuizzesTaken = instantCompletedMap.size,
+                averageScorePercent = uiState.averageScorePercent,
+                streakCount = localStreak,
+                completedAttemptIdsByQuiz = instantCompletedMap,
+                hasAttemptSync = uiState.hasAttemptSync || instantCompletedMap.isNotEmpty()
             )
         }
 
         // 2. Fetch live data from backend for this specific student
         viewModelScope.launch(Dispatchers.IO) {
-            var quizzes = defaultQuizzes
+            var quizzes: List<QuizResponse> = PublishedQuizCache.quizzes ?: emptyList()
+            var categoryMap = PublishedQuizCache.categoryNames
+            var countsMap = PublishedQuizCache.questionCounts
+            var creatorsMap = PublishedQuizCache.creatorNames
+            var completedMap = instantCompletedMap
             var totalAttempts = 0
             var avgPercent = 0
             var finalStreak = localStreak
 
             try {
-                // Fetch quizzes
-                val quizResponse = RetrofitClient.apiService.getQuizzes(page = 1, size = 10)
-                if (quizResponse.isSuccessful && quizResponse.body() != null) {
-                    quizzes = quizResponse.body()!!.items
+                // Fetch categories, published quizzes, users, and this student's attempts in parallel
+                val (catResponse, quizResponse, usersResponse, attemptResponse) = coroutineScope {
+                    val catDef = async { RetrofitClient.apiService.getCategories(page = 1, size = 100) }
+                    val quizDef = async { RetrofitClient.apiService.getQuizzes(page = 1, size = 50, isPublished = true) }
+                    val usersDef = async { try { RetrofitClient.apiService.getUsers(page = 1, size = 100) } catch (_: Exception) { null } }
+                    val attDef = async { RetrofitClient.apiService.getUserAttempts(userId = userId, page = 1, size = 100) }
+                    QuadResult(catDef.await(), quizDef.await(), usersDef.await(), attDef.await())
                 }
 
-                // Fetch attempt history strictly for this userId
-                val attemptResponse = RetrofitClient.apiService.getUserAttempts(userId)
+                if (catResponse.isSuccessful && catResponse.body() != null) {
+                    val catItems = catResponse.body()!!.items
+                    categoryMap = catItems.associate { it.id to it.name }
+                    repository.cacheCategories(catItems)
+                }
+                if (usersResponse?.isSuccessful == true && usersResponse.body() != null) {
+                    creatorsMap = usersResponse.body()!!.items.associate { it.id to it.fullName }
+                }
+                if (quizResponse.isSuccessful && quizResponse.body() != null) {
+                    quizzes = quizResponse.body()!!.items
+                    countsMap = PublishedQuizCache.fetchQuestionCounts(
+                        quizzes = quizzes,
+                        fallbackCounts = countsMap
+                    )
+                    PublishedQuizCache.update(
+                        quizzes = quizzes,
+                        categoryNames = categoryMap,
+                        questionCounts = countsMap,
+                        creatorNames = creatorsMap
+                    )
+                    repository.cacheQuizzes(
+                        quizzes = quizzes,
+                        questionCounts = countsMap,
+                        creatorNames = creatorsMap,
+                        categoryNames = categoryMap
+                    )
+                }
+
+                // Process attempt history strictly for this userId
                 if (attemptResponse.isSuccessful && attemptResponse.body() != null) {
                     val serverAttempts = attemptResponse.body()!!.items.filter {
                         it.status.equals("completed", ignoreCase = true)
                     }
+
+                    val serverCompletedMap = serverAttempts.associate { it.quizId to it.id }
+                    completedMap = serverCompletedMap + localCompletedMap
+                    PublishedQuizCache.updateCompletedAttempts(userId, completedMap)
+                    sessionManager.saveCompletedQuizAttempts(userId, completedMap)
 
                     // Collect all unique completed percentages and dates for THIS user
                     val allPercentages = mutableListOf<Double>()
@@ -164,7 +238,18 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     finalStreak = computeDailyStreak(allDates, localStreak)
                 }
             } catch (_: Exception) {
-                // Fallback to session values if offline
+                // Fallback to Room SQLite cache first, then offline defaults if never synced
+                if (quizzes.isEmpty()) {
+                    val roomQuizzes = repository.getCachedQuizzes()
+                    if (roomQuizzes.isNotEmpty()) {
+                        quizzes = roomQuizzes.map { it.toModel() }
+                        countsMap = countsMap + roomQuizzes.associate { it.id to it.questionCount }
+                        creatorsMap = creatorsMap + roomQuizzes.associate { it.creatorId to it.creatorName }
+                        categoryMap = categoryMap + roomQuizzes.associate { it.categoryId to it.categoryName }
+                    } else {
+                        quizzes = defaultQuizzes
+                    }
+                }
                 if (sessionRecords.isNotEmpty()) {
                     totalAttempts = sessionRecords.size
                     avgPercent = (sessionRecords.sumOf { it.percentage.toDouble() } / totalAttempts).roundToInt()
@@ -178,6 +263,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     averageScorePercent = avgPercent,
                     streakCount = finalStreak,
                     availableQuizzes = quizzes,
+                    categoryNames = categoryMap,
+                    questionCounts = countsMap,
+                    creatorNames = creatorsMap,
+                    completedAttemptIdsByQuiz = completedMap,
+                    hasAttemptSync = true,
                     isLoading = false
                 )
             }
@@ -233,4 +323,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             null
         }
     }
+
+    private data class QuadResult<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 }

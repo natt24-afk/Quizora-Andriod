@@ -38,8 +38,11 @@ fun QuizoraBottomNavBar(
             selected = currentRoute == Screen.Home.route,
             onClick = {
                 if (currentRoute != Screen.Home.route) {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
+                    if (!navController.popBackStack(Screen.Home.route, inclusive = false)) {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Home.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 }
             },
@@ -71,7 +74,10 @@ fun QuizoraBottomNavBar(
             selected = currentRoute == Screen.History.route,
             onClick = {
                 if (currentRoute != Screen.History.route) {
-                    navController.navigate(Screen.History.route)
+                    navController.navigate(Screen.History.route) {
+                        popUpTo(Screen.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
                 }
             },
             icon = {
@@ -102,7 +108,10 @@ fun QuizoraBottomNavBar(
             selected = currentRoute == Screen.Profile.route,
             onClick = {
                 if (currentRoute != Screen.Profile.route) {
-                    navController.navigate(Screen.Profile.route)
+                    navController.navigate(Screen.Profile.route) {
+                        popUpTo(Screen.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
                 }
             },
             icon = {

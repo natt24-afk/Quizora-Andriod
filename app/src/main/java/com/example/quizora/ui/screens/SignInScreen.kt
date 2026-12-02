@@ -1,5 +1,6 @@
 package com.example.quizora.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -85,6 +86,17 @@ fun SignInScreen(
     val uiState = authViewModel.uiState
     val focusManager = LocalFocusManager.current
 
+    val navigateBackToWelcome: () -> Unit = {
+        if (!navController.popBackStack(Screen.Welcome.route, inclusive = false)) {
+            navController.navigate(Screen.Welcome.route) {
+                popUpTo(Screen.SignIn.route) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    BackHandler(onBack = navigateBackToWelcome)
+
     // Navigate automatically once login succeeds
     LaunchedEffect(uiState.loggedInRole) {
         val role = uiState.loggedInRole
@@ -161,7 +173,7 @@ fun SignInScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                IconButton(onClick = { navController.popBackStack() }) {
+                IconButton(onClick = navigateBackToWelcome) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",

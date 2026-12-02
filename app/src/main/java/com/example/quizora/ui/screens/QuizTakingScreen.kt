@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,8 +25,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.quizora.ui.navigation.Screen
+import com.example.quizora.ui.theme.QuizoraCardWhite
+import com.example.quizora.ui.theme.QuizoraOrangePrimary
 import com.example.quizora.ui.theme.QuizoraTextDark
+import com.example.quizora.ui.theme.QuizoraTextGray
 import com.example.quizora.ui.viewmodel.QuizTakingViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun QuizTakingScreen(
@@ -37,6 +42,16 @@ fun QuizTakingScreen(
 
     LaunchedEffect(attemptId) {
         quizTakingViewModel.initialize(attemptId)
+    }
+
+    LaunchedEffect(state.autoSubmittedAttemptId) {
+        val submittedId = state.autoSubmittedAttemptId
+        if (submittedId != null) {
+            delay(1800L)
+            navController.navigate(Screen.Result.createRoute(submittedId)) {
+                popUpTo(Screen.Home.route)
+            }
+        }
     }
 
     val currentQuestion = state.currentQuestion
@@ -69,25 +84,8 @@ fun QuizTakingScreen(
                     color = QuizoraTextDark
                 )
 
-                // Timer Display (e.g. "⏱ 09:45")
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Timer,
-                        contentDescription = "Timer",
-                        tint = QuizoraTextDark,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = state.timerFormattedText,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.SansSerif,
-                        color = QuizoraTextDark
-                    )
-                }
+                // Timer Display (scoped composable avoids recomposing entire screen each second)
+                QuizTimerBadge(remainingSecondsProvider = { quizTakingViewModel.remainingSeconds })
             }
         }
 
@@ -136,8 +134,10 @@ fun QuizTakingScreen(
 
                     // Choices List with "A, B, C, D" indicators
                     if (currentQuestion != null) {
-                        items(currentQuestion.choices.size) { index ->
-                            val choice = currentQuestion.choices[index]
+                        itemsIndexed(
+                            items = currentQuestion.choices,
+                            key = { _, choice -> choice.id }
+                        ) { index, choice ->
                             val choiceLetter = ('A' + index).toString()
                             val isSelected = state.selectedAnswers[currentQuestion.id] == choice.id
 
@@ -173,7 +173,7 @@ fun QuizTakingScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
-                    enabled = !state.isSubmitting
+                    enabled = !state.isSubmitting && !state.isTimedOut
                 ) {
                     if (state.isSubmitting) {
                         CircularProgressIndicator(
@@ -194,11 +194,94 @@ fun QuizTakingScreen(
             }
         }
     }
+
+    if (state.isTimedOut) {
+        val totalCount = state.questions.size
+        AlertDialog(
+            onDismissRequest = { /* Mandatory auto-submission on time limit */ },
+            containerColor = QuizoraCardWhite,
+            shape = RoundedCornerShape(22.dp),
+            title = {
+                Text(
+                    text = "Time's Up!",
+                    fontWeight = FontWeight.Bold,
+                    color = QuizoraTextDark
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "The time limit for this quiz has expired.",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = QuizoraTextDark
+                    )
+                    Text(
+                        text = "Your answered questions (${state.answeredCount}/$totalCount) have been automatically submitted and recorded.",
+                        fontSize = 13.sp,
+                        color = QuizoraTextGray
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val submittedId = state.autoSubmittedAttemptId
+                        if (submittedId != null) {
+                            navController.navigate(Screen.Result.createRoute(submittedId)) {
+                                popUpTo(Screen.Home.route)
+                            }
+                        }
+                    },
+                    enabled = state.autoSubmittedAttemptId != null,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = QuizoraOrangePrimary)
+                ) {
+                    if (state.autoSubmittedAttemptId == null) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("View Result", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        )
+    }
 }
 
 // -------------------------------------------------------------
 // Component: Quiz Choice Pill (A, B, C, D with Radio Button)
 // -------------------------------------------------------------
+@Composable
+private fun QuizTimerBadge(remainingSecondsProvider: () -> Int) {
+    val totalSeconds = remainingSecondsProvider().coerceAtLeast(0)
+    val formatted = String.format(
+        java.util.Locale.US,
+        "%02d:%02d",
+        totalSeconds / 60,
+        totalSeconds % 60
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Outlined.Timer,
+            contentDescription = "Timer",
+            tint = QuizoraTextDark,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = formatted,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.SansSerif,
+            color = QuizoraTextDark
+        )
+    }
+}
+
 @Composable
 private fun QuizChoicePill(
     choiceLetter: String,

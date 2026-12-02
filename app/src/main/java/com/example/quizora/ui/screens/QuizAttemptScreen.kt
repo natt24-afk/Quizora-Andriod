@@ -5,10 +5,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,11 +25,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.quizora.ui.navigation.Screen
+import com.example.quizora.ui.theme.QuizoraOrangeDark
 import com.example.quizora.ui.theme.QuizoraTextDark
 import com.example.quizora.ui.viewmodel.QuizAttemptViewModel
 
@@ -155,24 +163,25 @@ fun QuizAttemptScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 // =============================================================
-                // 3. HERO PREVIEW CARD (Multi-Stop Gradient & Dual Halo Glow)
+                // 3. HERO PREVIEW CARD (Multi-Stop Gradient & Aesthetic Info)
                 // =============================================================
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(345.dp),
+                        .heightIn(min = 345.dp),
                     shape = RoundedCornerShape(32.dp),
                     shadowElevation = 5.dp,
                     border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.65f))
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
@@ -181,7 +190,8 @@ fun QuizAttemptScreen(
                                         Color(0xFFFFA726)  // Rich golden orange at bottom
                                     )
                                 )
-                            ),
+                            )
+                            .padding(horizontal = 20.dp, vertical = 26.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
@@ -190,18 +200,16 @@ fun QuizAttemptScreen(
                         ) {
                             // Layered Dual Halo Glow behind Subject Icon
                             Box(contentAlignment = Alignment.Center) {
-                                // Outer soft halo
                                 Surface(
-                                    modifier = Modifier.size(126.dp),
+                                    modifier = Modifier.size(122.dp),
                                     shape = CircleShape,
                                     color = Color.White.copy(alpha = 0.25f)
                                 ) {}
 
-                                // Inner luminous glow surface
                                 Surface(
-                                    modifier = Modifier.size(108.dp),
+                                    modifier = Modifier.size(104.dp),
                                     shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.70f),
+                                    color = Color.White.copy(alpha = 0.72f),
                                     shadowElevation = 2.dp
                                 ) {
                                     Box(
@@ -211,57 +219,188 @@ fun QuizAttemptScreen(
                                         Image(
                                             painter = painterResource(id = state.iconRes),
                                             contentDescription = state.title,
-                                            modifier = Modifier.size(76.dp)
+                                            modifier = Modifier.size(72.dp)
                                         )
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(28.dp))
+                            if (state.creatorName.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.55f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.75f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Person,
+                                            contentDescription = null,
+                                            tint = QuizoraOrangeDark,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "By ${state.creatorName}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = QuizoraTextDark
+                                        )
+                                    }
+                                }
+                            }
 
-                            // Question Count
-                            Text(
-                                text = "${state.questionCount} Questions",
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = FontFamily.SansSerif,
-                                letterSpacing = 0.2.sp,
-                                color = QuizoraTextDark
-                            )
+                            Spacer(modifier = Modifier.height(18.dp))
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                            // Metric Pills Row: Questions & Time Limit
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Quiz,
+                                            contentDescription = null,
+                                            tint = QuizoraOrangeDark,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "${state.questionCount} Questions",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = FontFamily.SansSerif,
+                                            color = QuizoraTextDark
+                                        )
+                                    }
+                                }
 
-                            // Time Limit
-                            Text(
-                                text = "${state.timeLimitMinutes} Minutes",
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = FontFamily.SansSerif,
-                                letterSpacing = 0.2.sp,
-                                color = QuizoraTextDark
-                            )
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Timer,
+                                            contentDescription = null,
+                                            tint = QuizoraOrangeDark,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "${state.timeLimitMinutes} Min",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = FontFamily.SansSerif,
+                                            color = QuizoraTextDark
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Aesthetic Frosted Description Card
+                            if (state.description.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White.copy(alpha = 0.50f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.78f))
+                                ) {
+                                    Text(
+                                        text = state.description,
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 19.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = QuizoraTextDark.copy(alpha = 0.88f),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(22.dp))
+
+                val completedId = state.completedAttemptId
+                val bannerText = when {
+                    completedId != null -> "You have already completed this quiz. Each quiz can only be taken once."
+                    state.errorMessage != null -> state.errorMessage
+                    state.questionCount == 0 -> "This quiz does not have any questions yet."
+                    else -> null
+                }
+
+                if (bannerText != null) {
+                    val isDoneBanner = completedId != null
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isDoneBanner) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDoneBanner) Color(0xFFC8E6C9) else Color(0xFFFFCDD2)
+                        )
+                    ) {
+                        Text(
+                            text = bannerText,
+                            color = if (isDoneBanner) Color(0xFF2E7D32) else Color(0xFFC62828),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
 
                 // =============================================================
-                // 4. PRIMARY BUTTON: "Start Quiz" (Obsidian Pill Button)
+                // 4. PRIMARY BUTTON: "Start Quiz" or "View Result" (if already completed)
                 // =============================================================
+                val canPress = if (completedId != null) {
+                    true
+                } else {
+                    !state.isStarting && state.questionCount > 0
+                }
                 Surface(
                     onClick = {
-                        quizAttemptViewModel.startQuiz { attemptId ->
-                            navController.navigate(Screen.QuizTaking.createRoute(attemptId))
+                        if (completedId != null) {
+                            navController.navigate(Screen.Result.createRoute(completedId))
+                        } else {
+                            quizAttemptViewModel.startQuiz { attemptId ->
+                                navController.navigate(Screen.QuizTaking.createRoute(attemptId))
+                            }
                         }
                     },
                     shape = CircleShape,
-                    color = Color(0xFF1E1E1E),
-                    shadowElevation = 4.dp,
+                    color = when {
+                        completedId != null -> Color(0xFF2E7D32)
+                        canPress -> Color(0xFF1E1E1E)
+                        else -> Color(0xFF9E9E9E)
+                    },
+                    shadowElevation = if (canPress) 4.dp else 0.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
-                    enabled = !state.isStarting
+                    enabled = canPress
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -275,7 +414,11 @@ fun QuizAttemptScreen(
                             )
                         } else {
                             Text(
-                                text = "Start Quiz",
+                                text = when {
+                                    completedId != null -> "View Result"
+                                    state.questionCount > 0 -> "Start Quiz"
+                                    else -> "No Questions Yet"
+                                },
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp,

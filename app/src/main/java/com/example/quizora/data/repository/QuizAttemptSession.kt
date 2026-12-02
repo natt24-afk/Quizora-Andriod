@@ -3,9 +3,13 @@ package com.example.quizora.data.repository
 import com.example.quizora.data.models.AnswerResultDetail
 import com.example.quizora.data.models.AttemptResultResponse
 import com.example.quizora.data.models.AttemptStartResponse
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val SESSION_DATE_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
 data class CompletedQuizRecord(
     val userId: Int,
@@ -22,7 +26,10 @@ data class CompletedQuizRecord(
         get() = "${percentage.toInt()}% • ${score.toInt()}/${if (maxScore > 0) maxScore.toInt() else 10}"
 
     val formattedDate: String
-        get() = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(timestamp))
+        get() = Instant.ofEpochMilli(timestamp)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+            .format(SESSION_DATE_FORMATTER)
 }
 
 object QuizAttemptSession {
@@ -31,6 +38,7 @@ object QuizAttemptSession {
     var currentQuizTitle: String = "Math Basics"
     var lastSubmittedResult: AttemptResultResponse? = null
     var lastAnswerDetails: List<AnswerResultDetail> = emptyList()
+    var lastAttemptTimedOut: Boolean = false
 
     // Session cache of all completed attempts, strictly isolated per user
     val recentCompletedAttempts = mutableListOf<CompletedQuizRecord>()
@@ -41,6 +49,7 @@ object QuizAttemptSession {
         currentQuizTitle = quizTitle
         lastSubmittedResult = null
         lastAnswerDetails = emptyList()
+        lastAttemptTimedOut = false
     }
 
     /**
@@ -52,6 +61,7 @@ object QuizAttemptSession {
         currentQuizTitle = "Math Basics"
         lastSubmittedResult = null
         lastAnswerDetails = emptyList()
+        lastAttemptTimedOut = false
         recentCompletedAttempts.clear()
     }
 
